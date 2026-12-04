@@ -9,6 +9,8 @@ import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.xytronix.forgottentemple.ForgottenTempleMod;
+import com.xytronix.forgottentemple.settings.TempleSettings;
+import com.xytronix.forgottentemple.settings.TempleSettings.Toggle;
 import java.awt.Color;
 import javax.annotation.Nonnull;
 
@@ -36,83 +38,43 @@ public class StatusSubcommand extends AbstractPlayerCommand {
             @Nonnull PlayerRef playerData,
             @Nonnull World world) {
         playerData.sendMessage(Message.raw("=== Forgotten Temple Settings ===").color(GOLD));
-        playerData.sendMessage(Message.raw(""));
+        for (TempleSettings.Section section : TempleSettings.Section.values()) {
+            playerData.sendMessage(Message.raw(section.title() + " (/ft " + section.group() + " <option> [on|off]):")
+                    .color(AQUA));
+            for (Toggle toggle : TempleSettings.options(section)) {
+                sendSettingLine(
+                        playerData,
+                        "  " + toggle.option() + " - " + toggle.label(),
+                        toggle.on().test(plugin));
+            }
+        }
 
-        playerData.sendMessage(Message.raw("World Rules:").color(AQUA));
-        sendSettingLine(playerData, "  [P] PvP", !plugin.isPvPDisabled());
-        sendSettingLine(playerData, "  [B] Build", !plugin.isProtectWorld());
-        sendSettingLine(playerData, "  [F] Fall Damage", !plugin.isFallDamageDisabled());
-        sendSettingLine(playerData, "  [D] Item Drop/Loss", plugin.isItemLossEnabled());
-        sendSettingLine(playerData, "  [N] NPC Damageable", plugin.isNPCDamageable());
-        sendSettingLine(playerData, "  [G] God Mode", plugin.isGodModeEnabled());
-
-        playerData.sendMessage(Message.raw(""));
-
-        playerData.sendMessage(
-                Message.raw("Block Protection (temple only, overrides Build):").color(AQUA));
-        sendSettingLine(playerData, "  Entry Portal", plugin.isProtectEntryPortal());
-        sendSettingLine(playerData, "  Exit Portal", plugin.isProtectExitPortal());
-        sendSettingLine(playerData, "  Lab Teleporters", plugin.isProtectTeleporter());
-        sendSettingLine(playerData, "  Electrum Teleporters", plugin.isProtectElectrumTeleporter());
-        sendSettingLine(playerData, "  Fragment Portal", plugin.isProtectFragmentPortal());
-        sendSettingLine(playerData, "  Memory/Statues", plugin.isProtectMemory());
-        sendSettingLine(playerData, "  Spawn Area", plugin.isProtectSpawn());
-
-        playerData.sendMessage(Message.raw(""));
-
-        playerData.sendMessage(Message.raw("Global Overrides (all worlds):").color(AQUA));
-        sendSettingLine(playerData, "  Break Entry Portal Anywhere", plugin.isAllowBreakEntryPortal());
-        sendSettingLine(playerData, "  Break Exit Portal Anywhere", plugin.isAllowBreakExitPortal());
-
-        playerData.sendMessage(Message.raw(""));
-
-        playerData.sendMessage(Message.raw("Other Protections:").color(AQUA));
-        sendSettingLine(playerData, "  Klop Merchant Invulnerable", plugin.isProtectKlopMerchant());
-        sendSettingLine(playerData, "  PvP at Spawn Blocked", plugin.isPvPAtSpawnDisabled());
-
-        playerData.sendMessage(Message.raw(""));
-
-        playerData.sendMessage(Message.raw("WorldConfig Settings:").color(AQUA));
-        sendSettingLine(playerData, "  World Closed", plugin.isWorldClosed());
-        sendSettingLine(playerData, "  Mob Spawning Disabled", plugin.isMobsDisabled());
-        sendSettingLine(playerData, "  NPCs Frozen", plugin.isNPCsFrozen());
-
+        playerData.sendMessage(Message.raw("Other:").color(AQUA));
         String weather = plugin.getForcedWeather();
         sendValueLine(
                 playerData, "  Forced Weather", weather != null && !weather.isEmpty() ? weather : "None (dynamic)");
-
         String time = plugin.getFreezeTime();
         sendValueLine(
                 playerData, "  Frozen Time", time != null && !time.isEmpty() ? formatTime(time) : "None (dynamic)");
         String worldLayout = plugin.getTempleWorldLayout();
         sendValueLine(playerData, "  Temple Layout", worldLayout != null ? worldLayout : "Not created yet");
         sendValueLine(playerData, "  TempleLayout (config, new worlds)", plugin.getTempleLayout());
+        sendSettingLine(playerData, "  Debug logging", plugin.isDebugMode());
 
-        playerData.sendMessage(Message.raw(""));
-        playerData.sendMessage(Message.raw("Protection Commands:").color(GRAY));
+        playerData.sendMessage(Message.raw("Commands:").color(GRAY));
         playerData.sendMessage(
-                Message.raw("  /ft protectentry|protectexit|protectteleporter|protectelectrum|protectfragment [on/off]")
+                Message.raw("  /ft protect|spawn|world|npcs|phasing lists a group; add <option> [on|off] to change one")
                         .color(WHITE));
-        playerData.sendMessage(
-                Message.raw("  /ft protectmemory|protectspawn [on/off]").color(WHITE));
-        playerData.sendMessage(Message.raw("  /ft breakentry|breakexit [on/off] (global override)")
+        playerData.sendMessage(Message.raw("  /ft weather [temple/sunny/rain/storm/snow/none|AssetName]")
                 .color(WHITE));
-        playerData.sendMessage(Message.raw(""));
-        playerData.sendMessage(Message.raw("World Rule Commands:").color(GRAY));
-        playerData.sendMessage(Message.raw("  /ft pvp|pvpspawn|build|falldamage|itemloss [on/off]")
+        playerData.sendMessage(Message.raw("  /ft time [instance/day/night/morning/evening/HH:MM/none]")
                 .color(WHITE));
         playerData.sendMessage(
-                Message.raw("  /ft npcdamage|godmode|mobs|freezenpcs [on/off]").color(WHITE));
-        playerData.sendMessage(Message.raw("  /ft weather [default/sunny/rain/storm/snow/none|AssetName]")
-                .color(WHITE));
-        playerData.sendMessage(Message.raw("  /ft time [day/night/HH:MM/none]").color(WHITE));
+                Message.raw("  /ft phasing reset <player> | status [player]").color(WHITE));
         playerData.sendMessage(
                 Message.raw("  /ft reload | status | debug [on/off]").color(WHITE));
-        playerData.sendMessage(Message.raw(""));
-        playerData.sendMessage(Message.raw("Note: Block protection settings override Build OFF.")
-                .color(GRAY));
         playerData.sendMessage(
-                Message.raw("To break portals, use: /ft protectentry off").color(GRAY));
+                Message.raw("  /ft or /ft settings opens the settings page").color(WHITE));
     }
 
     private void sendSettingLine(PlayerRef player, String name, boolean enabled) {
@@ -126,7 +88,9 @@ public class StatusSubcommand extends AbstractPlayerCommand {
     }
 
     private String formatTime(String time) {
-        if ("day".equalsIgnoreCase(time)) {
+        if ("instance".equalsIgnoreCase(time)) {
+            return "instance default (08:00)";
+        } else if ("day".equalsIgnoreCase(time)) {
             return "day (12:00)";
         } else if ("night".equalsIgnoreCase(time)) {
             return "night (03:00)";

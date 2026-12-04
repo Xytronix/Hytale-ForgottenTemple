@@ -34,6 +34,31 @@ class GameplayConfigKeysTest {
     }
 
     @Test
+    void doesNotOverrideTheVanillaTempleConfigAndEveryVariantInheritsTheModBase() throws Exception {
+        Path directory = Path.of("src/main/resources/Server/GameplayConfigs");
+        assertFalse(Files.exists(directory.resolve("ForgottenTemple.json")));
+        Path base = directory.resolve(ForgottenTempleMod.BASE_GAMEPLAY_CONFIG + ".json");
+        assertEquals(
+                "Default",
+                JsonParser.parseString(Files.readString(base))
+                        .getAsJsonObject()
+                        .get("Parent")
+                        .getAsString());
+        try (var paths = Files.list(directory)) {
+            for (var file : paths.filter(p -> p.toString().endsWith(".json")).toList()) {
+                if (file.equals(base)) {
+                    continue;
+                }
+                var json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+                assertEquals(
+                        ForgottenTempleMod.BASE_GAMEPLAY_CONFIG,
+                        json.get("Parent").getAsString(),
+                        file.toString());
+            }
+        }
+    }
+
+    @Test
     void everyVariantThatReplacesTheWorldSectionStillBlocksBeds() throws Exception {
         try (var paths = Files.list(Path.of("src/main/resources/Server/GameplayConfigs"))) {
             for (var file : paths.filter(p -> p.toString().endsWith(".json")).toList()) {

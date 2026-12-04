@@ -1,8 +1,12 @@
 package com.xytronix.forgottentemple.protection;
 
 import com.hypixel.hytale.assetstore.AssetRegistry;
+import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
+import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.universe.world.World;
+import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.Set;
 import java.util.UUID;
 
@@ -17,47 +21,45 @@ public class TempleProtectionManager {
     private static final int LAND_MIN_Z = 4902;
     private static final int LAND_MAX_Z = 5086;
 
-    private static final Set<String> MEMORY_BLOCK_TYPES = Set.of("Bench_Memories");
-    private static final Set<String> TELEPORTER_BLOCK_TYPES = Set.of("GoblinLab_Teleporter");
-    private static final Set<String> ELECTRUM_TELEPORTER_BLOCK_TYPES = Set.of("Teleporter");
-    private static final Set<String> FRAGMENT_PORTAL_BLOCK_TYPES = Set.of("GoblinLab_Fragment_Portal");
+    /**
+     * {@code /ft protect stations}: the temple's working stations. Runebinder's Lattice, the Goblin Lab tinkering bench,
+     * generator and recipe-set benches, the lab teleporters, the fragment portal and the memory statue.
+     */
+    static final Set<String> STATION_BLOCK_TYPES = Set.of(
+            "Bench_Abilities",
+            "GoblinLab_Tinkering_Bench",
+            "GoblinLab_Generator",
+            "GoblinLab_Tinkering_Bench_Recipeset_A",
+            "GoblinLab_Tinkering_Bench_Recipeset_B",
+            "GoblinLab_Tinkering_Bench_Recipeset_C",
+            "GoblinLab_Teleporter",
+            "GoblinLab_Fragment_Portal",
+            "Bench_Memories");
+    /** {@code /ft protect portals} covers both temple portals and the placed Electrum teleporters. */
+    static final Set<String> ELECTRUM_TELEPORTER_BLOCK_TYPES = Set.of("Teleporter");
+
     private static final String TEMPLE_PORTAL_ENTRY = "Forgotten_Temple_Portal_Enter";
     private static final String TEMPLE_PORTAL_EXIT = "Forgotten_Temple_Portal_Exit";
 
     private volatile boolean protectWorld = true;
     private volatile boolean protectSpawn = true;
-    private volatile boolean protectMemory = true;
-    private volatile boolean protectTeleporter = true;
-    private volatile boolean protectElectrumTeleporter = true;
-    private volatile boolean protectFragmentPortal = true;
-    private volatile boolean protectEntryPortal = true;
-    private volatile boolean protectExitPortal = true;
-    private volatile boolean allowBreakEntryPortal = false;
-    private volatile boolean allowBreakExitPortal = false;
+    private volatile boolean protectStations = true;
+    private volatile boolean protectPortals = true;
+    private volatile boolean allowBreakPortals = false;
 
     public TempleProtectionManager() {}
 
     public void updateConfig(
             boolean protectWorld,
             boolean protectSpawn,
-            boolean protectMemory,
-            boolean protectTeleporter,
-            boolean protectElectrumTeleporter,
-            boolean protectFragmentPortal,
-            boolean protectEntryPortal,
-            boolean protectExitPortal,
-            boolean allowBreakEntryPortal,
-            boolean allowBreakExitPortal) {
+            boolean protectStations,
+            boolean protectPortals,
+            boolean allowBreakPortals) {
         this.protectWorld = protectWorld;
         this.protectSpawn = protectSpawn;
-        this.protectMemory = protectMemory;
-        this.protectTeleporter = protectTeleporter;
-        this.protectElectrumTeleporter = protectElectrumTeleporter;
-        this.protectFragmentPortal = protectFragmentPortal;
-        this.protectEntryPortal = protectEntryPortal;
-        this.protectExitPortal = protectExitPortal;
-        this.allowBreakEntryPortal = allowBreakEntryPortal;
-        this.allowBreakExitPortal = allowBreakExitPortal;
+        this.protectStations = protectStations;
+        this.protectPortals = protectPortals;
+        this.allowBreakPortals = allowBreakPortals;
     }
 
     public boolean isTempleWorld(World world) {
@@ -110,39 +112,22 @@ public class TempleProtectionManager {
             return shouldProtectGenericBlock(x, z, inTempleWorld);
         }
 
-        if (matchesBlockId(blockId, TEMPLE_PORTAL_ENTRY)) {
-            if (allowBreakEntryPortal) {
+        if (matchesBlockId(blockId, TEMPLE_PORTAL_ENTRY) || matchesBlockId(blockId, TEMPLE_PORTAL_EXIT)) {
+            if (allowBreakPortals) {
                 return false;
             }
             if (inTempleWorld) {
-                return protectEntryPortal;
-            }
-            return true;
-        }
-
-        if (matchesBlockId(blockId, TEMPLE_PORTAL_EXIT)) {
-            if (allowBreakExitPortal) {
-                return false;
-            }
-            if (inTempleWorld) {
-                return protectExitPortal;
+                return protectPortals;
             }
             return true;
         }
 
         if (inTempleWorld) {
-            if (matchesAnyBlockId(blockId, TELEPORTER_BLOCK_TYPES)) {
-                return protectTeleporter;
-            }
             if (matchesAnyBlockId(blockId, ELECTRUM_TELEPORTER_BLOCK_TYPES)) {
-                return protectElectrumTeleporter;
+                return protectPortals;
             }
-            if (matchesAnyBlockId(blockId, FRAGMENT_PORTAL_BLOCK_TYPES)) {
-                return protectFragmentPortal;
-            }
-
-            if (matchesAnyBlockId(blockId, MEMORY_BLOCK_TYPES)) {
-                return protectMemory;
+            if (matchesAnyBlockId(blockId, STATION_BLOCK_TYPES)) {
+                return protectStations;
             }
         }
 
@@ -204,8 +189,15 @@ public class TempleProtectionManager {
         return x >= LAND_MIN_X && x <= LAND_MAX_X && z >= LAND_MIN_Z && z <= LAND_MAX_Z;
     }
 
+    /** Entity positions: the block column the entity stands in, so x 5113.5 is inside like block 5113. */
     public boolean isInProtectedLandArea(double x, double z) {
-        return x >= LAND_MIN_X && x <= LAND_MAX_X && z >= LAND_MIN_Z && z <= LAND_MAX_Z;
+        return isInProtectedLandArea((int) Math.floor(x), (int) Math.floor(z));
+    }
+
+    /** Whether the entity's current position is inside the spawn area; false when it has no position. */
+    public boolean isInProtectedLandArea(Store<EntityStore> store, Ref<EntityStore> ref) {
+        TransformComponent transform = store.getComponent(ref, TransformComponent.getComponentType());
+        return transform != null && isInProtectedLandArea(transform.getPosition().x, transform.getPosition().z);
     }
 
     public boolean isProtectWorld() {

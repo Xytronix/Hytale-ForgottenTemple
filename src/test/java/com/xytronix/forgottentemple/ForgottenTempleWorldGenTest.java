@@ -52,6 +52,27 @@ class ForgottenTempleWorldGenTest {
     }
 
     @Test
+    void preReleaseWorkItemApiGivesTheSameChunk() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(
+                getClass().getClassLoader().getResource("com/hypixel/hytale/server/core/work/WorkItem.class") != null,
+                "0.7.7 has no WorkItem API");
+        var pool = new com.hypixel.hytale.server.core.work.WorkPool(1);
+        try {
+            int x = Math.floorDiv(5095, ChunkUtil.SIZE);
+            int z = Math.floorDiv(4983, ChunkUtil.SIZE);
+            var chunk = pool.getChunksBucket()
+                    .newScope("ForgottenTempleWorldGenTest")
+                    .submit(generator.generate(42, ChunkUtil.indexChunk(x, z), x, z))
+                    .get(5, TimeUnit.SECONDS)
+                    .getBlockChunk();
+            assertEquals(
+                    2, chunk.getBlock(Math.floorMod(5095, ChunkUtil.SIZE), 168, Math.floorMod(4983, ChunkUtil.SIZE)));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void tintAndEnvironmentCoverEveryColumnOfARealChunk() throws Exception {
         var chunk = generate(-2, -3);
         for (int x = 0; x < ChunkUtil.SIZE; x++) {

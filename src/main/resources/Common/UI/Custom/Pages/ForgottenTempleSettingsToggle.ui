@@ -1,0 +1,14 @@
+$C = "../Common.ui";
+
+Group {
+  LayoutMode: Left;
+  Anchor: (Height: 34, Bottom: 2);
+
+  $C.@CheckBox #CheckBox {
+    Anchor: (Width: 22, Height: 22, Top: 6, Right: 10);
+  }
+  Label #Label {
+    FlexWeight: 1;
+    Style: (FontSize: 15, VerticalAlignment: Center);
+  }
+}

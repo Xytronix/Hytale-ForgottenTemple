@@ -1,0 +1,14 @@
+$C = "../Common.ui";
+
+Group {
+  LayoutMode: Left;
+  Anchor: (Height: 40, Bottom: 4);
+
+  Label #Label {
+    Anchor: (Width: 150);
+    Style: (FontSize: 15, VerticalAlignment: Center);
+  }
+  $C.@DropdownBox #Dropdown {
+    Anchor: (Width: 260, Height: $C.@DropdownBoxHeight, Top: 4);
+  }
+}

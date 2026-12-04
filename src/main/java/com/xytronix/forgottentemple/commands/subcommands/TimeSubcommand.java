@@ -44,8 +44,8 @@ public class TimeSubcommand extends AbstractPlayerCommand {
             } else {
                 playerData.sendMessage(Message.raw("Frozen time: " + current).color(AQUA));
             }
-            playerData.sendMessage(
-                    Message.raw("Usage: /ft time [day/night/HH:MM/none]").color(YELLOW));
+            playerData.sendMessage(Message.raw("Usage: /ft time [instance/day/night/morning/evening/HH:MM/none]")
+                    .color(YELLOW));
             return;
         }
 
@@ -54,8 +54,9 @@ public class TimeSubcommand extends AbstractPlayerCommand {
         if (normalizedTime == null) {
             playerData.sendMessage(
                     Message.raw("Invalid time format: " + timeArg).color(RED));
-            playerData.sendMessage(Message.raw("Valid options: day, night, HH:MM (e.g. 14:30), none")
-                    .color(YELLOW));
+            playerData.sendMessage(
+                    Message.raw("Valid options: instance, day, night, morning, evening, HH:MM (e.g. 14:30), none")
+                            .color(YELLOW));
             return;
         }
 
@@ -77,6 +78,9 @@ public class TimeSubcommand extends AbstractPlayerCommand {
         String lower = input.toLowerCase();
 
         switch (lower) {
+            case "instance", "default", "vanilla" -> {
+                return "instance";
+            }
             case "day", "noon", "midday" -> {
                 return "day";
             }
@@ -107,7 +111,9 @@ public class TimeSubcommand extends AbstractPlayerCommand {
     }
 
     private String getDisplayTime(String time) {
-        if ("day".equalsIgnoreCase(time)) {
+        if ("instance".equalsIgnoreCase(time)) {
+            return "instance default (08:00)";
+        } else if ("day".equalsIgnoreCase(time)) {
             return "day (12:00)";
         } else if ("night".equalsIgnoreCase(time)) {
             return "night (03:00)";

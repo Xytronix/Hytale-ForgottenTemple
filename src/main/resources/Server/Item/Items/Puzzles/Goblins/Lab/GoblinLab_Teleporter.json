@@ -1,0 +1,220 @@
+{
+  "TranslationProperties": {
+    "Name": "server.items.GoblinLab_Teleporter.name",
+    "Description": "server.items.GoblinLab_Teleporter.description"
+  },
+  "Icon": "Icons/ItemsGenerated/Teleporter.png",
+  "MaxStack": 1,
+  "PlayerAnimationsId": "Block",
+  "Interactions": {
+    "Secondary": "Block_Secondary"
+  },
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Model",
+    "CustomModel": "Blocks/Miscellaneous/Teleporter_Pad.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "Blocks/Miscellaneous/Teleporter_Pad_Texture.png",
+        "Weight": 1
+      }
+    ],
+    "Flags": {},
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Benches"
+      }
+    },
+    "BlockEntity": {
+      "Components": {
+        "AugmentBlock": {
+          "ProgressionKey": "goblin_lab_teleporter",
+          "Upgrades": [
+            {
+              "State": "Active",
+              "Cost": [
+                {
+                  "ItemId": "Ingredient_Scraps",
+                  "Quantity": 25
+                },
+                {
+                  "ItemId": "Ingredient_Gadget_Assembly",
+                  "Quantity": 1
+                }
+              ],
+              "RequiredAugmentTags": [
+                "goblin_lab_power"
+              ],
+              "GrantsAugmentTags": [
+                "goblin_lab_teleporter"
+              ]
+            }
+          ],
+          "Radius": 200
+        }
+      }
+    },
+    "BlockParticleSetId": "Stone",
+    "BlockSoundSetId": "Stone",
+    "PhysicalMaterialId": "Stone",
+    "State": {
+      "Definitions": {
+        "Active": {
+          "AmbientSoundEventId": "SFX_Portal_Neutral",
+          "Particles": [
+            {
+              "SystemId": "Portal_Square_Blue_Fit",
+              "PositionOffset": {
+                "Y": -1,
+                "Z": -0.3,
+                "X": 0.0
+              },
+              "RotationOffset": {
+                "Yaw": 0.0
+              },
+              "Scale": 1.0
+            }
+          ],
+          "InteractionHint": null,
+          "BlockEntity": {
+            "Components": {
+              "AugmentBlock": {
+                "ProgressionKey": "goblin_lab_teleporter",
+                "Upgrades": [
+                  {
+                    "State": "Active",
+                    "Cost": [
+                      {
+                        "ItemId": "Ingredient_Scraps",
+                        "Quantity": 25
+                      },
+                      {
+                        "ItemId": "Ingredient_Gadget_Assembly",
+                        "Quantity": 1
+                      }
+                    ],
+                    "RequiredAugmentTags": [
+                      "goblin_lab_power"
+                    ]
+                  }
+                ],
+                "Radius": 200,
+                "GrantsAugmentTags": [
+                  "goblin_lab_teleporter"
+                ],
+                "CurrentLevel": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "ForgottenTemple_PhasedUpgrade",
+            "Failed": {
+              "Type": "Serial",
+              "Interactions": [
+                {
+                  "Type": "AugmentCondition",
+                  "RequiredAugmentTags": [
+                    "goblin_lab_power"
+                  ],
+                  "Next": {
+                    "Type": "OpenCustomUI",
+                    "Page": {
+                      "Id": "AugmentUpgrade"
+                    },
+                    "Next": {
+                      "Type": "ForgottenTemple_LabCondition",
+                      "Key": "goblin_lab_teleporter",
+                      "Level": 0,
+                      "Exact": true,
+                      "Next": {
+                        "Type": "Repeat",
+                        "Repeat": -1,
+                        "OnItemChangeBehavior": "Ignore",
+                        "Rules": {
+                          "InterruptedBy": [
+                            "Primary",
+                            "Secondary",
+                            "Ability1",
+                            "Ability2",
+                            "Ability3",
+                            "Use",
+                            "Pick"
+                          ]
+                        },
+                        "ForkInteractions": {
+                          "Interactions": [
+                            {
+                              "Type": "ForgottenTemple_LabCondition",
+                              "Key": "goblin_lab_teleporter",
+                              "Level": 0,
+                              "Exact": true,
+                              "OnItemChangeBehavior": "Ignore",
+                              "Next": {
+                                "Type": "Simple",
+                                "RunTime": 0.5,
+                                "OnItemChangeBehavior": "Ignore"
+                              }
+                            }
+                          ]
+                        },
+                        "Failed": {
+                          "Type": "ForgottenTemple_SharedLab",
+                          "Next": {
+                            "Type": "SignalNearbyVolumes",
+                            "OnItemChangeBehavior": "Ignore",
+                            "MatchKey": "GoblinLabTeleporter",
+                            "MatchValue": "true",
+                            "Radius": 0,
+                            "SignalKeys": [
+                              "GoblinLabTeleporter"
+                            ],
+                            "SignalValues": [
+                              "On"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "Failed": {
+                    "Type": "OpenCustomUI",
+                    "Page": {
+                      "Id": "AugmentMessage",
+                      "Key": "server.customUI.augmentable.noPower"
+                    }
+                  },
+                  "Radius": 200
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "ParticleColor": "#4e534c",
+    "VariantRotation": "NESW",
+    "HitboxType": "Teleporter",
+    "TextureComputedColor": "#5D5C49",
+    "InteractionHint": "server.interactionHints.repair"
+  },
+  "IconProperties": {
+    "Scale": 0.25,
+    "Rotation": [
+      22.5,
+      45.0,
+      22.5
+    ],
+    "Translation": [
+      3.0,
+      -42.0
+    ]
+  },
+  "Quality": "Developer",
+  "ItemSoundSetId": "ISS_Blocks_Stone"
+}

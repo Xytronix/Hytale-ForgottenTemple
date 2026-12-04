@@ -1,1 +1,1 @@
-{ "Parent": "ForgottenTemple", "Death": { "ItemsLossMode": "All" } }
+{ "Parent": "ForgottenTemple_Base", "Death": { "ItemsLossMode": "All" } }

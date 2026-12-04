@@ -10,6 +10,7 @@ import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.EntityEventSystem;
 import com.hypixel.hytale.math.vector.Transform;
 import com.hypixel.hytale.server.core.entity.entities.Player;
+import com.hypixel.hytale.server.core.entity.knockback.KnockbackComponent;
 import com.hypixel.hytale.server.core.modules.entity.damage.Damage;
 import com.hypixel.hytale.server.core.modules.entity.damage.DamageCause;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
@@ -29,25 +30,45 @@ public class TempleDamageSystem extends EntityEventSystem<EntityStore, Damage> {
 
     private final TempleProtectionManager protectionManager;
     private final Supplier<Boolean> disablePvPSupplier;
-    private final Supplier<Boolean> disablePvPAtSpawnSupplier;
     private final Supplier<Boolean> disableFallDamageSupplier;
     private final Supplier<Boolean> godModeSupplier;
+    private final Supplier<Boolean> safeSpawnSupplier;
     private final Supplier<Boolean> debugSupplier;
 
     public TempleDamageSystem(
             TempleProtectionManager protectionManager,
             Supplier<Boolean> disablePvPSupplier,
-            Supplier<Boolean> disablePvPAtSpawnSupplier,
             Supplier<Boolean> disableFallDamageSupplier,
             Supplier<Boolean> godModeSupplier,
+            Supplier<Boolean> safeSpawnSupplier,
             Supplier<Boolean> debugSupplier) {
         super(Damage.class);
         this.protectionManager = protectionManager;
         this.disablePvPSupplier = disablePvPSupplier;
-        this.disablePvPAtSpawnSupplier = disablePvPAtSpawnSupplier;
         this.disableFallDamageSupplier = disableFallDamageSupplier;
         this.godModeSupplier = godModeSupplier;
+        this.safeSpawnSupplier = safeSpawnSupplier;
         this.debugSupplier = debugSupplier;
+    }
+
+    /**
+     * Whether damage to a player is refused before PvP is looked at. Whole-temple switches cover the spawn area too;
+     * {@code /ft spawn safe} only adds protection inside it: no damage of any kind (mobs, fall, PvP, environment).
+     */
+    static boolean cancelsPlayerDamage(
+            boolean fall, boolean victimAtSpawn, boolean godMode, boolean safeSpawn, boolean noFallDamage) {
+        if (godMode || (safeSpawn && victimAtSpawn)) {
+            return true;
+        }
+        return fall && noFallDamage;
+    }
+
+    /**
+     * Whether a player's hit on another player is refused. {@code /ft world pvp off} refuses it everywhere;
+     * {@code /ft spawn safe} also refuses hits from a player standing in the spawn area.
+     */
+    static boolean cancelsPvP(boolean pvpDisabled, boolean safeSpawn, boolean attackerAtSpawn, boolean victimAtSpawn) {
+        return pvpDisabled || (safeSpawn && (attackerAtSpawn || victimAtSpawn));
     }
 
     @Override
@@ -78,92 +99,71 @@ public class TempleDamageSystem extends EntityEventSystem<EntityStore, Damage> {
         }
 
         DamageCause cause = DamageCause.getAssetMap().getAsset(event.getDamageCauseIndex());
+        boolean fall = cause != null && "Fall".equalsIgnoreCase(cause.getId());
+        boolean godMode = godModeSupplier.get();
+        boolean safeSpawn = safeSpawnSupplier.get();
+        boolean victimAtSpawn = safeSpawn && protectionManager.isInProtectedLandArea(store, victimRef);
         if (debug) {
-            LOGGER.log(Level.INFO, "[Damage] cause={0} godMode={1}", new Object[] {cause, godModeSupplier.get()});
+            LOGGER.log(Level.INFO, "[Damage] cause={0} godMode={1} safeSpawn={2} victimAtSpawn={3}", new Object[] {
+                cause, godMode, safeSpawn, victimAtSpawn
+            });
         }
 
-        if (godModeSupplier.get()) {
+        if (cancelsPlayerDamage(fall, victimAtSpawn, godMode, safeSpawn, disableFallDamageSupplier.get())) {
             if (debug) {
-                LOGGER.log(Level.INFO, "[Damage] DENIED - god mode active");
+                LOGGER.log(Level.INFO, "[Damage] DENIED - player protection (god mode, safe spawn or fall damage)");
             }
             event.setCancelled(true);
+            if (victimAtSpawn && !godMode) {
+                commandBuffer.tryRemoveComponent(victimRef, KnockbackComponent.getComponentType());
+            }
             return;
         }
 
-        if (cause != null && "Fall".equalsIgnoreCase(cause.getId()) && disableFallDamageSupplier.get()) {
+        PlayerRef attackerPlayerRef = playerAttacker(event);
+        if (attackerPlayerRef == null) {
+            return;
+        }
+
+        boolean attackerAtSpawn = false;
+        if (safeSpawn) {
+            Transform attackerTransform = attackerPlayerRef.getTransform();
+            var attackerPos = attackerTransform == null ? null : attackerTransform.getPosition();
+            attackerAtSpawn =
+                    attackerPos != null && protectionManager.isInProtectedLandArea(attackerPos.x, attackerPos.z);
+        }
+        if (cancelsPvP(disablePvPSupplier.get(), safeSpawn, attackerAtSpawn, victimAtSpawn)) {
+            if (debug) {
+                LOGGER.log(Level.INFO, "[Damage] DENIED - PvP (disabled, or attacker in the safe spawn area)");
+            }
             event.setCancelled(true);
-            return;
+            if (attackerAtSpawn) {
+                commandBuffer.tryRemoveComponent(victimRef, KnockbackComponent.getComponentType());
+            }
         }
+    }
 
-        Damage.Source source = event.getSource();
-        if (!(source instanceof Damage.EntitySource entitySource)) {
-            return;
+    /** The player behind an entity or projectile damage source, or null when no player caused the damage. */
+    @Nullable
+    static PlayerRef playerAttacker(@Nonnull Damage event) {
+        if (!(event.getSource() instanceof Damage.EntitySource entitySource)) {
+            return null;
         }
-
         Ref<EntityStore> attackerRef = entitySource.getRef();
         if (attackerRef == null || !attackerRef.isValid()) {
-            return;
+            return null;
         }
-
         Store<EntityStore> attackerStore = attackerRef.getStore();
         if (attackerStore == null) {
-            return;
+            return null;
         }
-
-        Player attackerPlayer;
-        PlayerRef attackerPlayerRef;
         try {
-            attackerPlayer = attackerStore.getComponent(attackerRef, Player.getComponentType());
-            attackerPlayerRef = attackerStore.getComponent(attackerRef, PlayerRef.getComponentType());
+            if (attackerStore.getComponent(attackerRef, Player.getComponentType()) == null) {
+                return null;
+            }
+            return attackerStore.getComponent(attackerRef, PlayerRef.getComponentType());
         } catch (Exception e) {
-            return;
-        }
-
-        if (attackerPlayer == null || attackerPlayerRef == null) {
-            return;
-        }
-
-        if (disablePvPSupplier.get()) {
-            if (debug) {
-                LOGGER.log(Level.INFO, "[Damage] DENIED - PvP globally disabled");
-            }
-            event.setCancelled(true);
-            return;
-        }
-
-        if (disablePvPAtSpawnSupplier.get()) {
-            Transform attackerTransform = attackerPlayerRef.getTransform();
-            Transform victimTransform = victimPlayerRef.getTransform();
-
-            if (attackerTransform == null || victimTransform == null) {
-                return;
-            }
-
-            var attackerPos = attackerTransform.getPosition();
-            var victimPos = victimTransform.getPosition();
-
-            if (attackerPos == null || victimPos == null) {
-                return;
-            }
-
-            boolean attackerInSpawn = protectionManager.isInProtectedLandArea(attackerPos.x, attackerPos.z);
-            boolean victimInSpawn = protectionManager.isInProtectedLandArea(victimPos.x, victimPos.z);
-
-            if (debug) {
-                LOGGER.log(
-                        Level.INFO,
-                        "[Damage] PvP spawn check: attacker=({0},{1}) inSpawn={2}, victim=({3},{4}) inSpawn={5}",
-                        new Object[] {
-                            attackerPos.x, attackerPos.z, attackerInSpawn, victimPos.x, victimPos.z, victimInSpawn
-                        });
-            }
-
-            if (attackerInSpawn || victimInSpawn) {
-                if (debug) {
-                    LOGGER.log(Level.INFO, "[Damage] DENIED - PvP at spawn area");
-                }
-                event.setCancelled(true);
-            }
+            return null;
         }
     }
 

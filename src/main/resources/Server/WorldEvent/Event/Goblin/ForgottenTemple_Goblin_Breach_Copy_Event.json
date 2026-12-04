@@ -1,0 +1,6 @@
+{
+  "Root": "Goblin_Breach_First_Stage1",
+  "Persistent": true,
+  "Name": "server.worldEvents.goblinBreach.name",
+  "Icon": "UI/WorldMap/MapMarkers/GoblinBreach.png"
+}

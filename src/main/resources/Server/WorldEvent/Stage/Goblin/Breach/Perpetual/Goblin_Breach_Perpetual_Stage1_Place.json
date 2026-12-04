@@ -1,0 +1,91 @@
+{
+  "Forks": [
+    {
+      "Conditions": [
+        {
+          "Type": "LocationCondition",
+          "LocationKey": "BreachLocation",
+          "LocationType": {
+            "Type": "ForgottenTemple_PlayerLocation",
+            "MinHorizontalDistance": 64,
+            "MaxHorizontalDistance": 200,
+            "MinVerticalDistance": 0,
+            "MaxVerticalDistance": 352,
+            "FitToHeightmap": true,
+            "Mode": "Powered",
+            "ReleaseMaxVerticalDistance": 64
+          },
+          "SearchRadius": 16,
+          "Content": [
+            {
+              "Type": "PrefabSpawner",
+              "PrefabKey": "BreachPortal",
+              "Rotations": [
+                "Rotation0"
+              ],
+              "Mask": {
+                "Type": "BlocksOnly",
+                "Blocks": [
+                  "Soils",
+                  "Rock",
+                  "PlantScatter"
+                ]
+              },
+              "Prefab": {
+                "Prefabs": [
+                  {
+                    "RootDirectory": "Asset",
+                    "Path": "Orbis/WorldEvent/Goblins/Goblin_World_Event_Portal",
+                    "Recursive": true
+                  }
+                ]
+              }
+            },
+            {
+              "Type": "PrefabSpawner",
+              "PrefabKey": "BreachSpark",
+              "Prefab": {
+                "Prefabs": [
+                  {
+                    "RootDirectory": "Asset",
+                    "Path": "Orbis/WorldEvent/Goblins/Goblin_World_Event_Breach_Spark"
+                  }
+                ]
+              },
+              "Mask": {
+                "Type": "BlocksOnly",
+                "Blocks": [
+                  "Soils",
+                  "Rock",
+                  "PlantScatter"
+                ]
+              }
+            }
+          ],
+          "Clearance": 8
+        }
+      ],
+      "Actions": [
+        {
+          "Type": "PrefabPasteAction",
+          "PrefabKey": "BreachSpark",
+          "Permanent": false
+        }
+      ],
+      "Next": "Goblin_Breach_Perpetual_Stage2"
+    },
+    {
+      "$Comment": "TEMPORARY WORKAROUND. Used to display the message to look around. Replace with a proper solution.",
+      "Conditions": [
+        {
+          "Type": "IntervalCondition",
+          "IntervalKey": "GoblinWorldBreachPlaceTimeout",
+          "MinSeconds": 32767,
+          "MaxSeconds": 32767,
+          "MapIntervalKey": "server.map.worldEvents.lookAround",
+          "ShowOnMap": true
+        }
+      ]
+    }
+  ]
+}

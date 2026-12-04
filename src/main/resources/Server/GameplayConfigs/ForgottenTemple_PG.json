@@ -1,1 +1,1 @@
-{ "Parent": "ForgottenTemple", "Combat": { "DisablePlayerIncomingDamage": true } }
+{ "Parent": "ForgottenTemple_Base", "Combat": { "DisablePlayerIncomingDamage": true } }

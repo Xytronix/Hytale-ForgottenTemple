@@ -117,7 +117,10 @@ final class TempleWorldTemplate {
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {
                 Path relative = template.relativize(file);
-                if (relative.toString().equals("instance.bson")) {
+                String name = relative.toString();
+                // instance.bson is the authored config (vanilla InstancesPlugin reads only that); retail Assets.zip
+                // also ships a config.json next to it. FT writes the world's own config.json from instance.bson.
+                if (name.equals("instance.bson") || name.equals("config.json")) {
                     return FileVisitResult.CONTINUE;
                 }
                 if (!attributes.isRegularFile()) {

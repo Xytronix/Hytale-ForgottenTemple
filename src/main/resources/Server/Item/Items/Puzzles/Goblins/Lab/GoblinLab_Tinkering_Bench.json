@@ -1,0 +1,135 @@
+{
+  "TranslationProperties": {
+    "Name": "server.items.GoblinLab_Tinkering_Bench_Fixed.name",
+    "Description": "server.items.GoblinLab_Tinkering_Bench_Fixed.description"
+  },
+  "BlockType": {
+    "CustomModelTexture": [
+      {
+        "Texture": "Blocks/Benches/Goblin_Workbench_Texture.png"
+      }
+    ],
+    "CustomModel": "Blocks/Benches/Goblin_Workbench.blockymodel",
+    "CustomModelAnimation": "Blocks/Benches/Goblin_Workbench_Off_Idle.blockyanim",
+    "Looping": true,
+    "DrawType": "Model",
+    "VariantRotation": "NESW",
+    "BlockEntity": {
+      "Components": {
+        "BenchBlock": {
+          "TierLevel": 0
+        },
+        "AugmentBlock": {
+          "ProgressionKey": "goblin_lab_bench",
+          "ProgressionLevelOffset": 1
+        }
+      }
+    },
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "ForgottenTemple_Phased",
+            "Next": {
+              "Type": "ForgottenTemple_LabCondition",
+              "Key": "goblin_lab_power",
+              "Level": 1,
+              "Next": {
+                "Type": "OpenBenchPage"
+              },
+              "Failed": {
+                "Type": "OpenCustomUI",
+                "Page": {
+                  "Id": "AugmentMessage",
+                  "Key": "server.customUI.augmentable.noPower"
+                }
+              }
+            },
+            "Failed": {
+              "Type": "Serial",
+              "Interactions": [
+                {
+                  "Type": "AugmentCondition",
+                  "Failed": {
+                    "Type": "OpenCustomUI",
+                    "Page": {
+                      "Id": "AugmentMessage",
+                      "Key": "server.customUI.augmentable.noPower"
+                    }
+                  },
+                  "RequiredAugmentTags": [
+                    "goblin_lab_power"
+                  ],
+                  "Next": {
+                    "Type": "OpenBenchPage"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Material": "Solid",
+    "Opacity": "Transparent",
+    "Bench": {
+      "Type": "Crafting",
+      "Id": "GoblinLab_Workbench",
+      "CompletedSoundEventId": "SFX_Workbench_Craft",
+      "FailedSoundEventId": "SFX_Generic_Crafting_Failed",
+      "Categories": [
+        {
+          "Id": "GoblinLab_Gadgets",
+          "Name": "server.benchCategories.goblinLab.gadgets",
+          "Icon": "Icons/CraftingCategories/GoblinLab/Gadgets.png"
+        },
+        {
+          "Id": "GoblinLab_Fragments",
+          "Name": "server.benchCategories.goblinLab.fragments",
+          "Icon": "Icons/CraftingCategories/GoblinLab/Fragments.png"
+        },
+        {
+          "Id": "GoblinLab_Decoration",
+          "Name": "server.benchCategories.goblinLab.decoration",
+          "Icon": "Icons/CraftingCategories/GoblinLab/Decoration.png"
+        },
+        {
+          "Id": "GoblinLab_Runes",
+          "Name": "server.benchCategories.goblinLab.runes",
+          "Icon": "Icons/CraftingCategories/GoblinLab/Runes.png"
+        }
+      ],
+      "TierLevels": [
+        {}
+      ]
+    },
+    "HitboxType": "Bench_Workbench3",
+    "State": {
+      "Definitions": {
+        "CraftCompleted": {
+          "CustomModelAnimation": "Blocks/Benches/Goblin_Workbench_On_Idle.blockyanim",
+          "Looping": true
+        },
+        "CraftCompletedInstant": {
+          "CustomModelAnimation": "Blocks/Benches/Goblin_Workbench_On_Idle.blockyanim"
+        }
+      }
+    }
+  },
+  "PlayerAnimationsId": "Block",
+  "Icon": "Icons/ItemsGenerated/GoblinLab_Tinkering_Bench.png",
+  "IconProperties": {
+    "Scale": 0.4,
+    "Rotation": [
+      18,
+      52,
+      23
+    ],
+    "Translation": [
+      11,
+      -18
+    ]
+  },
+  "Quality": "Developer",
+  "MaxStack": 1
+}

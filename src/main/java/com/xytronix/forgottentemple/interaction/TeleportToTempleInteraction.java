@@ -163,7 +163,7 @@ public class TeleportToTempleInteraction extends SimpleInstantInteraction {
                 .thenApply(point -> point != null ? point.clone() : templeSpawn());
     }
 
-    private Transform templeSpawn() {
+    public static Transform templeSpawn() {
         return new Transform(5095, 169, 4983.5, 0, (float) (Math.PI / 2), 0);
     }
 }

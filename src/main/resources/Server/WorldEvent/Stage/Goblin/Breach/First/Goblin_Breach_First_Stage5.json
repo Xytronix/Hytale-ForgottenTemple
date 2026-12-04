@@ -1,0 +1,24 @@
+{
+  "Forks": [
+    {
+      "Actions": [
+        {
+          "Type": "PrefabRemoveAction",
+          "PrefabKey": "BreachPortal"
+        },
+        {
+          "Type": "TriggerVolumeRemoveAction",
+          "VolumeKey": "UnbrecablePortalTV"
+        },
+        {
+          "Type": "TriggerVolumeRemoveAction",
+          "VolumeKey": "BreachLaunchTV"
+        },
+        {
+          "Type": "ForgottenTemple_FirstBreachEnd"
+        }
+      ],
+      "Mode": "Complete"
+    }
+  ]
+}

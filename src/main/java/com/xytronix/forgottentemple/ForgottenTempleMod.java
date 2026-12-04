@@ -2,20 +2,24 @@ package com.xytronix.forgottentemple;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
 import com.google.gson.annotations.SerializedName;
 import com.hypixel.hytale.assetstore.AssetPack;
 import com.hypixel.hytale.codec.lookup.BuilderCodecMapCodec;
 import com.hypixel.hytale.codec.lookup.Priority;
-import com.hypixel.hytale.component.Archetype;
-import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.component.system.ISystem;
+import com.hypixel.hytale.event.EventPriority;
+import com.hypixel.hytale.math.vector.Transform;
 import com.hypixel.hytale.server.core.asset.AssetModule;
 import com.hypixel.hytale.server.core.config.CrashRecoveryConfig;
+import com.hypixel.hytale.server.core.event.events.player.PlayerConnectEvent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
-import com.hypixel.hytale.server.core.modules.entity.component.Invulnerable;
+import com.hypixel.hytale.server.core.event.events.player.PlayerReadyEvent;
 import com.hypixel.hytale.server.core.modules.interaction.interaction.config.Interaction;
+import com.hypixel.hytale.server.core.modules.time.WorldTimeResource;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import com.hypixel.hytale.server.core.plugin.JavaPluginInit;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
@@ -27,27 +31,36 @@ import com.hypixel.hytale.server.core.universe.world.events.RemoveWorldEvent;
 import com.hypixel.hytale.server.core.universe.world.events.StartWorldEvent;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.universe.world.worldgen.provider.IWorldGenProvider;
-import com.hypixel.hytale.server.npc.entities.NPCEntity;
 import com.xytronix.forgottentemple.commands.ForgottenTempleCommand;
 import com.xytronix.forgottentemple.interaction.ReturnFromTempleInteraction;
 import com.xytronix.forgottentemple.interaction.TeleportToTempleInteraction;
+import com.xytronix.forgottentemple.interaction.TempleDiscoveryTitle;
 import com.xytronix.forgottentemple.interaction.TemplePortalRemovalSystem;
+import com.xytronix.forgottentemple.interaction.TempleRejoinGuard;
 import com.xytronix.forgottentemple.interaction.TempleReturnPoint;
 import com.xytronix.forgottentemple.interaction.TempleReturnPointArrivalSystem;
 import com.xytronix.forgottentemple.interaction.TempleReturnPoints;
+import com.xytronix.forgottentemple.lab.TempleLab;
+import com.xytronix.forgottentemple.lab.TempleLabResync;
+import com.xytronix.forgottentemple.lab.TempleLabState;
+import com.xytronix.forgottentemple.npc.TempleNpcGroup;
+import com.xytronix.forgottentemple.npc.TempleNpcProtection;
+import com.xytronix.forgottentemple.npc.TempleNpcs;
 import com.xytronix.forgottentemple.protection.TempleBlockBreakSystem;
 import com.xytronix.forgottentemple.protection.TempleBlockDamageSystem;
 import com.xytronix.forgottentemple.protection.TempleBlockPlaceSystem;
 import com.xytronix.forgottentemple.protection.TempleDamageSystem;
+import com.xytronix.forgottentemple.protection.TempleExplosionBlockDamageSystem;
 import com.xytronix.forgottentemple.protection.TempleNPCDamageSystem;
+import com.xytronix.forgottentemple.protection.TempleNpcInvulnerabilitySystem;
 import com.xytronix.forgottentemple.protection.TempleProtectionManager;
+import com.xytronix.forgottentemple.settings.TempleSettingsPage;
 import com.xytronix.forgottentemple.worldgen.ForgottenTempleWorldGenProvider;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Locale;
 import java.util.logging.Level;
 import org.bson.BsonBoolean;
 import org.bson.BsonDocument;
@@ -64,42 +77,51 @@ public final class ForgottenTempleMod extends JavaPlugin {
     private static final String TEMPLE_WORLD_NAME = "ForgottenTemple";
     private static final String TEMPLE_DISPLAY_NAME = "Forgotten Temple";
     private static final String TEMPLE_GENERATOR_TYPE = "ForgottenTemple";
+    static final String BASE_GAMEPLAY_CONFIG = "ForgottenTemple_Base";
 
     private static final String INTERACTION_TELEPORT_TO_TEMPLE = "TeleportToTemple";
     private static final String INTERACTION_RETURN_FROM_TEMPLE = "ReturnFromTemple";
 
     private static final String CONFIG_FILE_NAME = "config.json";
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final String MERCHANT_KEYWORD = "merchant";
-    private static final String KLOP_KEYWORD = "klop";
+    static final Gson GSON =
+            new GsonBuilder().setPrettyPrinting().serializeNulls().create();
+
+    private static final String DEFAULT_WEATHER = "Forgotten_Temple";
+    private static final String LEGACY_CUSTOM_WEATHER = "ForgottenTemple_Custom";
 
     private static final String FREEZE_TIME_DAY = "day";
     private static final String FREEZE_TIME_NIGHT = "night";
+    static final String FREEZE_TIME_INSTANCE = "instance";
+    /** Vanilla Forgotten_Temple instance.bson: GameTime 08:00, IsGameTimePaused true (0.7.7 and 0.8.0-pre.7). */
+    private static final java.time.LocalTime INSTANCE_TIME = java.time.LocalTime.of(8, 0);
 
     private Path configPath;
     private boolean debugMode = false;
-    private boolean protectKlopMerchant = true;
-    private boolean protectTeleporter = true;
-    private boolean protectElectrumTeleporter = true;
-    private boolean protectFragmentPortal = true;
-    private boolean protectEntryPortal = true;
-    private boolean protectExitPortal = true;
-    private boolean allowBreakEntryPortal = false;
-    private boolean allowBreakExitPortal = false;
-    private boolean protectMemory = true;
+    private boolean protectTempleNPCs = true;
+    private boolean protectWildlife = true;
+    private boolean protectHostiles = false;
+    private TempleNpcProtection npcProtection;
+    private boolean protectStations = true;
+    private boolean protectPortals = true;
+    private boolean allowBreakPortals = false;
     private boolean protectSpawn = true;
     private boolean protectWorld = true;
     private boolean disableMobs = true;
     private boolean disablePvP = true;
-    private boolean disablePvPAtSpawn = true;
     private boolean disableFallDamage = true;
     private boolean itemLoss = false;
     private boolean npcDamageable = false;
+    private boolean protectNPCsAtSpawn = true;
     private boolean godMode = false;
+    private boolean godModeAtSpawn = true;
     private boolean freezeNPCs = false;
     private boolean worldClosed = false;
-    private String forcedWeather = "Forgotten_Temple";
-    private String freezeTime = FREEZE_TIME_NIGHT;
+    // Read per packet on netty threads by the phasing filter, written on command threads.
+    private volatile boolean phasing = false;
+    private boolean perPlayerMerchantStock = false;
+    private String forcedWeather = DEFAULT_WEATHER;
+    private String freezeTime = FREEZE_TIME_INSTANCE;
+    private String clockFreezeTime;
     private TempleLayout templeLayout = TempleLayout.DEFAULT;
     private String templeWorldLayout;
     private static final String LEGACY_LAYOUT = "Legacy";
@@ -121,12 +143,15 @@ public final class ForgottenTempleMod extends JavaPlugin {
         registerWorldGenerator();
 
         registerInteractions();
+        TempleLab.register(this);
+        com.xytronix.forgottentemple.phasing.Phasing.register(this, this::isPhasing, this::hasGoblinLab);
         TempleReturnPoint.register(getEntityStoreRegistry());
         getEntityStoreRegistry().registerSystem(new TempleReturnPointArrivalSystem());
 
         registerProtectionSystems();
 
         loadConfig();
+        getLogger().at(Level.INFO).log("Goblin Lab phasing is %s", phasing ? "on" : "off");
 
         getCommandRegistry().registerCommand(new ForgottenTempleCommand(this));
         getLogger().at(Level.INFO).log("Registered /ft command");
@@ -135,6 +160,15 @@ public final class ForgottenTempleMod extends JavaPlugin {
         getEventRegistry().registerGlobal(RemoveWorldEvent.class, this::handleWorldRemove);
         getEventRegistry().registerGlobal(AllWorldsLoadedEvent.class, this::handleAllWorldsLoaded);
         getEventRegistry().registerGlobal(PlayerDisconnectEvent.class, this::handlePlayerDisconnect);
+        getEventRegistry()
+                .registerGlobal(PlayerReadyEvent.class, new TempleDiscoveryTitle(protectionManager)::onPlayerReady);
+        TempleRejoinGuard rejoinGuard =
+                new TempleRejoinGuard(TEMPLE_WORLD_NAME, protectionManager, this::strandedRejoinLanding, getLogger());
+        getEventRegistry()
+                .registerAsyncGlobal(
+                        EventPriority.NORMAL,
+                        PlayerConnectEvent.class,
+                        future -> future.thenApply(rejoinGuard::onPlayerConnect));
     }
 
     private void registerProtectionSystems() {
@@ -155,19 +189,59 @@ public final class ForgottenTempleMod extends JavaPlugin {
         getEntityStoreRegistry().registerSystem((ISystem<EntityStore>) new TempleDamageSystem(
                 protectionManager,
                 () -> disablePvP,
-                () -> disablePvPAtSpawn,
                 () -> disableFallDamage,
                 () -> godMode,
+                () -> godModeAtSpawn,
                 debugSupplier));
         getLogger().at(Level.INFO).log("Registered TempleDamageSystem");
 
         getEntityStoreRegistry().registerSystem((ISystem<EntityStore>)
-                new TempleNPCDamageSystem(protectionManager, () -> npcDamageable, debugSupplier));
-        getLogger().at(Level.INFO).log("Registered TempleNPCDamageSystem");
+                new TempleExplosionBlockDamageSystem(protectionManager, debugSupplier));
+        getLogger().at(Level.INFO).log("Registered TempleExplosionBlockDamageSystem");
+
+        registerNpcDamageSystem(debugSupplier);
+    }
+
+    private void registerNpcDamageSystem(java.util.function.Supplier<Boolean> debugSupplier) {
+        try {
+            TempleNpcs npcs = TempleNpcs.resolve();
+            npcProtection = new TempleNpcProtection(npcs, () -> npcDamageable, this::isNpcGroupProtected);
+            getEntityStoreRegistry().registerSystem((ISystem<EntityStore>) new TempleNPCDamageSystem(
+                    protectionManager, npcProtection, () -> protectNPCsAtSpawn, debugSupplier));
+            getEntityStoreRegistry().registerSystem((ISystem<EntityStore>)
+                    new TempleNpcInvulnerabilitySystem(protectionManager, npcProtection));
+            getLogger().at(Level.INFO).log("Registered TempleNPCDamageSystem (%s)", npcs.npcClassName());
+        } catch (RuntimeException | LinkageError failure) {
+            npcProtection = null;
+            getLogger()
+                    .at(Level.WARNING)
+                    .withCause(failure)
+                    .log("NPC damage and temple NPC protection disabled: unsupported NPC API");
+        }
+    }
+
+    public boolean isNpcGroupProtected(TempleNpcGroup group) {
+        return switch (group) {
+            case MERCHANTS, RESIDENTS -> protectTempleNPCs;
+            case WILDLIFE -> protectWildlife;
+            case HOSTILES -> protectHostiles;
+        };
+    }
+
+    private void applyNpcProtection() {
+        TempleNpcProtection protection = npcProtection;
+        World templeWorld = Universe.get().getWorld(TEMPLE_WORLD_NAME);
+        if (protection != null && templeWorld != null) {
+            templeWorld.execute(() -> protection.applyAll(templeWorld));
+        }
     }
 
     public void reloadConfig() {
+        boolean phasingBefore = phasing;
         loadConfig();
+        if (phasing != phasingBefore) {
+            com.xytronix.forgottentemple.phasing.Phasing.onEnabledChanged();
+        }
         getLogger().at(Level.INFO).log("Configuration reloaded");
 
         updateProtectionManager();
@@ -177,21 +251,14 @@ public final class ForgottenTempleMod extends JavaPlugin {
             applyTempleWorldConfig(templeWorld);
             getLogger().at(Level.INFO).log("Temple world config updated");
         }
+        applyNpcProtection();
+        TempleSettingsPage.refreshAll();
     }
 
     private void updateProtectionManager() {
         if (protectionManager != null) {
             protectionManager.updateConfig(
-                    protectWorld,
-                    protectSpawn,
-                    protectMemory,
-                    protectTeleporter,
-                    protectElectrumTeleporter,
-                    protectFragmentPortal,
-                    protectEntryPortal,
-                    protectExitPortal,
-                    allowBreakEntryPortal,
-                    allowBreakExitPortal);
+                    protectWorld, protectSpawn, protectStations, protectPortals, allowBreakPortals);
         }
     }
 
@@ -227,6 +294,7 @@ public final class ForgottenTempleMod extends JavaPlugin {
     @Override
     protected void shutdown() {
         TempleReturnPoints.disableTeleports();
+        com.xytronix.forgottentemple.phasing.Phasing.shutdown();
         getLogger().at(Level.INFO).log("ForgottenTempleMod shutting down");
     }
 
@@ -350,10 +418,32 @@ public final class ForgottenTempleMod extends JavaPlugin {
         getLogger().at(Level.INFO).log("World started: %s", worldName);
 
         if (isTempleWorld(world)) {
+            clockFreezeTime = null;
             applyTempleWorldConfig(world);
-            if (protectKlopMerchant) {
-                world.execute(() -> protectMerchantNpcs(world));
+            TempleLabState.warnIgnoredUniverseFlags(getLogger());
+            if (hasGoblinLab(world)) {
+                TempleLabResync.runOnce(world, getLogger());
             }
+        }
+    }
+
+    @javax.annotation.Nullable
+    private Transform strandedRejoinLanding(World templeWorld, java.util.UUID player, Transform current) {
+        if (!hasGoblinLab(templeWorld)) {
+            return current == null ? TeleportToTempleInteraction.templeSpawn() : null;
+        }
+        // Under phasing a player without their own power is not let behind the fence: land in front of it.
+        Transform landing = current != null ? current : TempleRejoinGuard.fragmentPortal();
+        Transform phased = com.xytronix.forgottentemple.phasing.Phasing.rejoinLanding(templeWorld, player, landing);
+        return current == null || phased != landing ? phased : null;
+    }
+
+    private boolean hasGoblinLab(World world) {
+        try {
+            TempleLayout layout = TempleWorldTemplate.existingLayout(world.getSavePath());
+            return layout == null || layout.requiresTriggerVolumes();
+        } catch (IOException failure) {
+            return true;
         }
     }
 
@@ -411,17 +501,26 @@ public final class ForgottenTempleMod extends JavaPlugin {
             if (freezeTime != null && !freezeTime.isEmpty()) {
                 worldConfig.setGameTimePaused(true);
                 java.time.LocalTime time = parseTimeString(freezeTime);
-                if (time != null) {
-                    java.time.Instant gameTimeInstant =
-                            time.atDate(java.time.LocalDate.of(1, 1, 1)).toInstant(java.time.ZoneOffset.UTC);
-                    worldConfig.setGameTime(gameTimeInstant);
-                    getLogger().at(Level.INFO).log("Frozen time to: %s (%s)", freezeTime, time);
-                } else {
+                if (time != null && !freezeTime.equals(clockFreezeTime)) {
+                    clockFreezeTime = freezeTime;
+                    Store<EntityStore> store = world.getEntityStore().getStore();
+                    WorldTimeResource clock = store.getResource(WorldTimeResource.getResourceType());
+                    java.time.Instant now = clock.getGameTime();
+                    if (!time.equals(java.time.LocalTime.ofInstant(now, java.time.ZoneOffset.UTC))) {
+                        java.time.Instant target = frozenClockTarget(now, time);
+                        clock.setGameTime(target, world, store);
+                        worldConfig.setGameTime(target);
+                        getLogger().at(Level.INFO).log("Frozen time to: %s (%s)", freezeTime, time);
+                    }
+                } else if (time == null) {
                     getLogger()
                             .at(Level.WARNING)
-                            .log("Invalid freeze time format: %s (expected 'day', 'night', or 'HH:MM')", freezeTime);
+                            .log(
+                                    "Invalid freeze time format: %s (expected 'instance', 'day', 'night', or 'HH:MM')",
+                                    freezeTime);
                 }
             } else {
+                clockFreezeTime = null;
                 worldConfig.setGameTimePaused(false);
             }
 
@@ -466,9 +565,6 @@ public final class ForgottenTempleMod extends JavaPlugin {
             if (disablePvP) {
                 getLogger().at(Level.INFO).log("PvP disabled globally");
             }
-            if (disablePvPAtSpawn) {
-                getLogger().at(Level.INFO).log("Additional PvP protection at spawn area enabled (via ECS system)");
-            }
 
             worldConfig.markChanged();
 
@@ -476,42 +572,13 @@ public final class ForgottenTempleMod extends JavaPlugin {
         });
     }
 
-    private void protectMerchantNpcs(World world) {
-        Store<EntityStore> store = world.getEntityStore().getStore();
-        Archetype<EntityStore> npcQuery = Archetype.of(NPCEntity.getComponentType());
-        store.forEachChunk(npcQuery, (chunk, buffer) -> {
-            int size = chunk.size();
-            for (int i = 0; i < size; i++) {
-                NPCEntity npc = chunk.getComponent(i, NPCEntity.getComponentType());
-                if (npc == null || !isKlopMerchantNpc(npc)) {
-                    continue;
-                }
-                Ref<EntityStore> ref = chunk.getReferenceTo(i);
-                if (ref != null) {
-                    buffer.ensureComponent(ref, Invulnerable.getComponentType());
-                }
-            }
-        });
+    static java.time.Instant frozenClockTarget(java.time.Instant now, java.time.LocalTime time) {
+        java.time.Instant target =
+                now.truncatedTo(java.time.temporal.ChronoUnit.DAYS).plusNanos(time.toNanoOfDay());
+        return target.isBefore(now) ? target.plus(1, java.time.temporal.ChronoUnit.DAYS) : target;
     }
 
-    private boolean isKlopMerchantNpc(NPCEntity npc) {
-        String roleName = npc.getRoleName();
-        if (containsKlopMerchant(roleName)) {
-            return true;
-        }
-        String npcTypeId = npc.getNPCTypeId();
-        return containsKlopMerchant(npcTypeId);
-    }
-
-    private boolean containsKlopMerchant(String value) {
-        if (value == null) {
-            return false;
-        }
-        String lower = value.toLowerCase(Locale.ROOT);
-        return lower.contains(KLOP_KEYWORD) && lower.contains(MERCHANT_KEYWORD);
-    }
-
-    private java.time.LocalTime parseTimeString(String timeStr) {
+    static java.time.LocalTime parseTimeString(String timeStr) {
         if (timeStr == null || timeStr.isEmpty()) {
             return null;
         }
@@ -521,6 +588,9 @@ public final class ForgottenTempleMod extends JavaPlugin {
         }
         if (FREEZE_TIME_NIGHT.equalsIgnoreCase(timeStr)) {
             return java.time.LocalTime.of(3, 0);
+        }
+        if (FREEZE_TIME_INSTANCE.equalsIgnoreCase(timeStr)) {
+            return INSTANCE_TIME;
         }
 
         try {
@@ -548,13 +618,21 @@ public final class ForgottenTempleMod extends JavaPlugin {
         ModConfig config = new ModConfig();
         if (Files.exists(configPath)) {
             try (BufferedReader reader = Files.newBufferedReader(configPath)) {
-                ModConfig loaded = GSON.fromJson(reader, ModConfig.class);
+                JsonElement json = JsonParser.parseReader(reader);
+                if (json != null && json.isJsonObject()) {
+                    for (ConfigMigration.Note note : ConfigMigration.migrate(json.getAsJsonObject())) {
+                        getLogger()
+                                .at(note.warning() ? Level.WARNING : Level.INFO)
+                                .log("%s", note.message());
+                    }
+                }
+                ModConfig loaded = json == null || json.isJsonNull() ? null : GSON.fromJson(json, ModConfig.class);
                 if (loaded != null) {
                     config = loaded;
                 } else {
                     needsSave = true;
                 }
-            } catch (IOException | JsonParseException e) {
+            } catch (IOException | JsonParseException | IllegalStateException e) {
                 getLogger().at(Level.WARNING).log("Failed to load config: %s", e.getMessage());
                 needsSave = true;
             }
@@ -563,27 +641,27 @@ public final class ForgottenTempleMod extends JavaPlugin {
         }
 
         debugMode = config.debug;
-        protectKlopMerchant = config.protectKlopMerchant;
-        protectTeleporter = config.protectTeleporter;
-        protectElectrumTeleporter = config.protectElectrumTeleporter;
-        protectFragmentPortal = config.protectFragmentPortal;
-        protectEntryPortal = config.protectEntryPortal;
-        protectExitPortal = config.protectExitPortal;
-        allowBreakEntryPortal = config.allowBreakEntryPortal;
-        allowBreakExitPortal = config.allowBreakExitPortal;
-        protectMemory = config.protectMemory;
+        protectTempleNPCs = config.protectTempleNPCs;
+        protectWildlife = config.protectWildlife;
+        protectHostiles = config.protectHostiles;
+        protectStations = config.protectStations;
+        protectPortals = config.protectPortals;
+        allowBreakPortals = config.allowBreakPortals;
         protectSpawn = config.protectSpawn;
         protectWorld = config.protectWorld;
         disableMobs = config.disableMobs;
         disablePvP = config.disablePvP;
-        disablePvPAtSpawn = config.disablePvPAtSpawn;
         disableFallDamage = config.disableFallDamage;
         itemLoss = config.itemLoss;
         npcDamageable = config.npcDamageable;
+        protectNPCsAtSpawn = config.protectNPCsAtSpawn;
         godMode = config.godMode;
+        godModeAtSpawn = config.godModeAtSpawn;
         freezeNPCs = config.freezeNPCs;
         worldClosed = config.worldClosed;
-        forcedWeather = config.forcedWeather;
+        phasing = config.phasing;
+        perPlayerMerchantStock = config.perPlayerMerchantStock;
+        forcedWeather = LEGACY_CUSTOM_WEATHER.equals(config.forcedWeather) ? DEFAULT_WEATHER : config.forcedWeather;
         freezeTime = config.freezeTime;
         TempleLayout configuredLayout = TempleLayout.fromConfig(config.templeLayout);
         if (configuredLayout == null) {
@@ -607,26 +685,26 @@ public final class ForgottenTempleMod extends JavaPlugin {
         }
         ModConfig config = new ModConfig();
         config.debug = debugMode;
-        config.protectKlopMerchant = protectKlopMerchant;
-        config.protectTeleporter = protectTeleporter;
-        config.protectElectrumTeleporter = protectElectrumTeleporter;
-        config.protectFragmentPortal = protectFragmentPortal;
-        config.protectEntryPortal = protectEntryPortal;
-        config.protectExitPortal = protectExitPortal;
-        config.allowBreakEntryPortal = allowBreakEntryPortal;
-        config.allowBreakExitPortal = allowBreakExitPortal;
-        config.protectMemory = protectMemory;
+        config.protectTempleNPCs = protectTempleNPCs;
+        config.protectWildlife = protectWildlife;
+        config.protectHostiles = protectHostiles;
+        config.protectStations = protectStations;
+        config.protectPortals = protectPortals;
+        config.allowBreakPortals = allowBreakPortals;
         config.protectSpawn = protectSpawn;
         config.protectWorld = protectWorld;
         config.disableMobs = disableMobs;
         config.disablePvP = disablePvP;
-        config.disablePvPAtSpawn = disablePvPAtSpawn;
         config.disableFallDamage = disableFallDamage;
         config.itemLoss = itemLoss;
         config.npcDamageable = npcDamageable;
+        config.protectNPCsAtSpawn = protectNPCsAtSpawn;
         config.godMode = godMode;
+        config.godModeAtSpawn = godModeAtSpawn;
         config.freezeNPCs = freezeNPCs;
         config.worldClosed = worldClosed;
+        config.phasing = phasing;
+        config.perPlayerMerchantStock = perPlayerMerchantStock;
         config.forcedWeather = forcedWeather;
         config.freezeTime = freezeTime;
         config.templeLayout = templeLayout.configName();
@@ -635,6 +713,7 @@ public final class ForgottenTempleMod extends JavaPlugin {
         } catch (IOException e) {
             getLogger().at(Level.WARNING).log("Failed to save config: %s", e.getMessage());
         }
+        TempleSettingsPage.refreshAll();
     }
 
     public String getTempleLayout() {
@@ -653,16 +732,8 @@ public final class ForgottenTempleMod extends JavaPlugin {
         return protectSpawn;
     }
 
-    public boolean isProtectMemory() {
-        return protectMemory;
-    }
-
     public boolean isPvPDisabled() {
         return disablePvP;
-    }
-
-    public boolean isPvPAtSpawnDisabled() {
-        return disablePvPAtSpawn;
     }
 
     public boolean isFallDamageDisabled() {
@@ -677,8 +748,16 @@ public final class ForgottenTempleMod extends JavaPlugin {
         return npcDamageable;
     }
 
+    public boolean isProtectNPCsAtSpawn() {
+        return protectNPCsAtSpawn;
+    }
+
     public boolean isGodModeEnabled() {
         return godMode;
+    }
+
+    public boolean isGodModeAtSpawnEnabled() {
+        return godModeAtSpawn;
     }
 
     public boolean isMobsDisabled() {
@@ -691,6 +770,31 @@ public final class ForgottenTempleMod extends JavaPlugin {
 
     public boolean isWorldClosed() {
         return worldClosed;
+    }
+
+    public boolean isPhasing() {
+        return phasing;
+    }
+
+    public boolean isPerPlayerMerchantStock() {
+        return perPlayerMerchantStock;
+    }
+
+    public void setPhasing(boolean enabled) {
+        if (this.phasing != enabled) {
+            this.phasing = enabled;
+            saveConfig();
+            getLogger().at(Level.INFO).log("Phasing set to: %s", enabled);
+            com.xytronix.forgottentemple.phasing.Phasing.onEnabledChanged();
+        }
+    }
+
+    public void setPerPlayerMerchantStock(boolean enabled) {
+        if (this.perPlayerMerchantStock != enabled) {
+            this.perPlayerMerchantStock = enabled;
+            saveConfig();
+            getLogger().at(Level.INFO).log("Per-player merchant stock set to: %s", enabled);
+        }
     }
 
     public String getForcedWeather() {
@@ -712,36 +816,28 @@ public final class ForgottenTempleMod extends JavaPlugin {
         }
     }
 
-    public boolean isProtectKlopMerchant() {
-        return protectKlopMerchant;
+    public boolean isProtectTempleNPCs() {
+        return protectTempleNPCs;
     }
 
-    public boolean isProtectTeleporter() {
-        return protectTeleporter;
+    public boolean isProtectWildlife() {
+        return protectWildlife;
     }
 
-    public boolean isProtectElectrumTeleporter() {
-        return protectElectrumTeleporter;
+    public boolean isProtectHostiles() {
+        return protectHostiles;
     }
 
-    public boolean isProtectFragmentPortal() {
-        return protectFragmentPortal;
+    public boolean isProtectStations() {
+        return protectStations;
     }
 
-    public boolean isProtectEntryPortal() {
-        return protectEntryPortal;
+    public boolean isProtectPortals() {
+        return protectPortals;
     }
 
-    public boolean isProtectExitPortal() {
-        return protectExitPortal;
-    }
-
-    public boolean isAllowBreakEntryPortal() {
-        return allowBreakEntryPortal;
-    }
-
-    public boolean isAllowBreakExitPortal() {
-        return allowBreakExitPortal;
+    public boolean isAllowBreakPortals() {
+        return allowBreakPortals;
     }
 
     public void setProtectWorld(boolean protect) {
@@ -808,11 +904,19 @@ public final class ForgottenTempleMod extends JavaPlugin {
         }
     }
 
-    public void setDisablePvPAtSpawn(boolean disable) {
-        if (this.disablePvPAtSpawn != disable) {
-            this.disablePvPAtSpawn = disable;
+    public void setGodModeAtSpawn(boolean enabled) {
+        if (this.godModeAtSpawn != enabled) {
+            this.godModeAtSpawn = enabled;
             saveConfig();
-            getLogger().at(Level.INFO).log("PvP at spawn disabled set to: %s", disable);
+            getLogger().at(Level.INFO).log("God mode at spawn set to: %s", enabled);
+        }
+    }
+
+    public void setProtectNPCsAtSpawn(boolean protect) {
+        if (this.protectNPCsAtSpawn != protect) {
+            this.protectNPCsAtSpawn = protect;
+            saveConfig();
+            getLogger().at(Level.INFO).log("NPC protection at spawn set to: %s", protect);
         }
     }
 
@@ -845,9 +949,14 @@ public final class ForgottenTempleMod extends JavaPlugin {
 
     public void setFreezeTime(String time) {
         String normalized = (time == null || time.trim().isEmpty()) ? "" : time.trim();
-        if (!normalized.equals(this.freezeTime == null ? "" : this.freezeTime)) {
-            this.freezeTime = normalized.isEmpty() ? null : normalized;
-            applyToTempleWorld();
+        boolean changed = !normalized.equals(this.freezeTime == null ? "" : this.freezeTime);
+        this.freezeTime = normalized.isEmpty() ? null : normalized;
+        World templeWorld = Universe.get().getWorld(TEMPLE_WORLD_NAME);
+        if (templeWorld != null) {
+            templeWorld.execute(() -> clockFreezeTime = null);
+            applyTempleWorldConfig(templeWorld);
+        }
+        if (changed) {
             saveConfig();
             getLogger().at(Level.INFO).log("Freeze time set to: %s", freezeTime);
         }
@@ -862,89 +971,57 @@ public final class ForgottenTempleMod extends JavaPlugin {
         }
     }
 
-    public void setProtectMemory(boolean protect) {
-        if (this.protectMemory != protect) {
-            this.protectMemory = protect;
-            updateProtectionManager();
+    public void setProtectWildlife(boolean protect) {
+        if (this.protectWildlife != protect) {
+            this.protectWildlife = protect;
+            applyNpcProtection();
             saveConfig();
-            getLogger().at(Level.INFO).log("Memory protection set to: %s", protect);
+            getLogger().at(Level.INFO).log("Temple wildlife protection set to: %s", protect);
         }
     }
 
-    public void setProtectKlopMerchant(boolean protect) {
-        if (this.protectKlopMerchant != protect) {
-            this.protectKlopMerchant = protect;
-            if (protect) {
-                World templeWorld = Universe.get().getWorld(TEMPLE_WORLD_NAME);
-                if (templeWorld != null) {
-                    templeWorld.execute(() -> protectMerchantNpcs(templeWorld));
-                }
-            }
+    public void setProtectTempleNPCs(boolean protect) {
+        if (this.protectTempleNPCs != protect) {
+            this.protectTempleNPCs = protect;
+            applyNpcProtection();
             saveConfig();
-            getLogger().at(Level.INFO).log("Klop merchant protection set to: %s", protect);
+            getLogger().at(Level.INFO).log("Temple NPC protection (merchants and residents) set to: %s", protect);
         }
     }
 
-    public void setProtectTeleporter(boolean protect) {
-        if (this.protectTeleporter != protect) {
-            this.protectTeleporter = protect;
-            updateProtectionManager();
+    public void setProtectHostiles(boolean protect) {
+        if (this.protectHostiles != protect) {
+            this.protectHostiles = protect;
+            applyNpcProtection();
             saveConfig();
-            getLogger().at(Level.INFO).log("Lab teleporter protection set to: %s", protect);
+            getLogger().at(Level.INFO).log("Temple hostile NPC protection set to: %s", protect);
         }
     }
 
-    public void setProtectElectrumTeleporter(boolean protect) {
-        if (this.protectElectrumTeleporter != protect) {
-            this.protectElectrumTeleporter = protect;
+    public void setProtectStations(boolean protect) {
+        if (this.protectStations != protect) {
+            this.protectStations = protect;
             updateProtectionManager();
             saveConfig();
-            getLogger().at(Level.INFO).log("Electrum teleporter protection set to: %s", protect);
+            getLogger().at(Level.INFO).log("Station protection set to: %s", protect);
         }
     }
 
-    public void setProtectFragmentPortal(boolean protect) {
-        if (this.protectFragmentPortal != protect) {
-            this.protectFragmentPortal = protect;
+    public void setProtectPortals(boolean protect) {
+        if (this.protectPortals != protect) {
+            this.protectPortals = protect;
             updateProtectionManager();
             saveConfig();
-            getLogger().at(Level.INFO).log("Fragment portal protection set to: %s", protect);
+            getLogger().at(Level.INFO).log("Portal protection set to: %s", protect);
         }
     }
 
-    public void setProtectEntryPortal(boolean protect) {
-        if (this.protectEntryPortal != protect) {
-            this.protectEntryPortal = protect;
+    public void setAllowBreakPortals(boolean allow) {
+        if (this.allowBreakPortals != allow) {
+            this.allowBreakPortals = allow;
             updateProtectionManager();
             saveConfig();
-            getLogger().at(Level.INFO).log("Entry portal protection set to: %s", protect);
-        }
-    }
-
-    public void setProtectExitPortal(boolean protect) {
-        if (this.protectExitPortal != protect) {
-            this.protectExitPortal = protect;
-            updateProtectionManager();
-            saveConfig();
-            getLogger().at(Level.INFO).log("Exit portal protection set to: %s", protect);
-        }
-    }
-
-    public void setAllowBreakEntryPortal(boolean allow) {
-        if (this.allowBreakEntryPortal != allow) {
-            this.allowBreakEntryPortal = allow;
-            updateProtectionManager();
-            saveConfig();
-            getLogger().at(Level.INFO).log("Allow break entry portal set to: %s", allow);
-        }
-    }
-
-    public void setAllowBreakExitPortal(boolean allow) {
-        if (this.allowBreakExitPortal != allow) {
-            this.allowBreakExitPortal = allow;
-            updateProtectionManager();
-            saveConfig();
-            getLogger().at(Level.INFO).log("Allow break exit portal set to: %s", allow);
+            getLogger().at(Level.INFO).log("Allow break portals set to: %s", allow);
         }
     }
 
@@ -969,7 +1046,7 @@ public final class ForgottenTempleMod extends JavaPlugin {
                 && !dropEnabled
                 && !npcDamageEnabled
                 && !godModeEnabled) {
-            return "ForgottenTemple";
+            return BASE_GAMEPLAY_CONFIG;
         }
 
         StringBuilder name = new StringBuilder("ForgottenTemple_");
@@ -983,36 +1060,27 @@ public final class ForgottenTempleMod extends JavaPlugin {
         return name.toString();
     }
 
-    private static final class ModConfig {
+    static final class ModConfig {
         @SerializedName("Debug")
         private boolean debug = false;
 
-        @SerializedName("ProtectKlopMerchant")
-        private boolean protectKlopMerchant = true;
+        @SerializedName(ConfigMigration.TEMPLE_NPCS)
+        private boolean protectTempleNPCs = true;
 
-        @SerializedName("ProtectTeleporter")
-        private boolean protectTeleporter = true;
+        @SerializedName("ProtectWildlife")
+        private boolean protectWildlife = true;
 
-        @SerializedName("ProtectElectrumTeleporter")
-        private boolean protectElectrumTeleporter = true;
+        @SerializedName("ProtectHostiles")
+        private boolean protectHostiles = false;
 
-        @SerializedName("ProtectFragmentPortal")
-        private boolean protectFragmentPortal = true;
+        @SerializedName(ConfigMigration.STATIONS)
+        private boolean protectStations = true;
 
-        @SerializedName("ProtectEntryPortal")
-        private boolean protectEntryPortal = true;
+        @SerializedName(ConfigMigration.PORTALS)
+        private boolean protectPortals = true;
 
-        @SerializedName("ProtectExitPortal")
-        private boolean protectExitPortal = true;
-
-        @SerializedName("AllowBreakEntryPortal")
-        private boolean allowBreakEntryPortal = false;
-
-        @SerializedName("AllowBreakExitPortal")
-        private boolean allowBreakExitPortal = false;
-
-        @SerializedName("ProtectMemory")
-        private boolean protectMemory = true;
+        @SerializedName(ConfigMigration.BREAK_PORTALS)
+        private boolean allowBreakPortals = false;
 
         @SerializedName("ProtectSpawn")
         private boolean protectSpawn = true;
@@ -1026,9 +1094,6 @@ public final class ForgottenTempleMod extends JavaPlugin {
         @SerializedName("DisablePvP")
         private boolean disablePvP = true;
 
-        @SerializedName("DisablePvPAtSpawn")
-        private boolean disablePvPAtSpawn = true;
-
         @SerializedName("DisableFallDamage")
         private boolean disableFallDamage = true;
 
@@ -1038,8 +1103,14 @@ public final class ForgottenTempleMod extends JavaPlugin {
         @SerializedName("NPCDamageable")
         private boolean npcDamageable = false;
 
+        @SerializedName("ProtectNPCsAtSpawn")
+        private boolean protectNPCsAtSpawn = true;
+
         @SerializedName("GodMode")
         private boolean godMode = false;
+
+        @SerializedName("GodModeAtSpawn")
+        private boolean godModeAtSpawn = true;
 
         @SerializedName("FreezeNPCs")
         private boolean freezeNPCs = false;
@@ -1047,11 +1118,17 @@ public final class ForgottenTempleMod extends JavaPlugin {
         @SerializedName("WorldClosed")
         private boolean worldClosed = false;
 
+        @SerializedName("Phasing")
+        private boolean phasing = false;
+
+        @SerializedName("PerPlayerMerchantStock")
+        private boolean perPlayerMerchantStock = false;
+
         @SerializedName("ForcedWeather")
         private String forcedWeather = "Forgotten_Temple";
 
         @SerializedName("FreezeTime")
-        private String freezeTime = "night";
+        private String freezeTime = FREEZE_TIME_INSTANCE;
 
         @SerializedName("TempleLayout")
         private String templeLayout = TempleLayout.DEFAULT.configName();

@@ -1,0 +1,101 @@
+$C = "../Common.ui";
+
+$C.@PageOverlay {}
+
+$C.@Container {
+  Anchor: (Width: 1000, Height: 700);
+
+  #Title {
+    Group {
+      $C.@Title {
+        @Text = "Forgotten Temple settings";
+      }
+    }
+  }
+
+  #Content {
+    LayoutMode: Top;
+
+    Label {
+      Text: "Every change applies at once, is saved to config.json and runs the matching /ft command.";
+      Anchor: (Height: 24, Bottom: 8);
+      Style: (FontSize: 13, TextColor: #919191);
+    }
+
+    Group {
+      LayoutMode: Left;
+      FlexWeight: 1;
+
+      Group {
+        LayoutMode: TopScrolling;
+        ScrollbarStyle: $C.@DefaultScrollbarStyle;
+        FlexWeight: 1;
+        Padding: (Right: 10);
+
+        Label {
+          Text: "Protection (/ft protect)";
+          Anchor: (Height: 28, Bottom: 4);
+          Style: (FontSize: 18, RenderBold: true, RenderUppercase: true);
+        }
+        Group #ProtectionRows {
+          LayoutMode: Top;
+          Anchor: (Bottom: 12);
+        }
+
+        Label {
+          Text: "Spawn area (/ft spawn)";
+          Anchor: (Height: 28, Bottom: 4);
+          Style: (FontSize: 18, RenderBold: true, RenderUppercase: true);
+        }
+        Group #SpawnRows {
+          LayoutMode: Top;
+          Anchor: (Bottom: 12);
+        }
+      }
+
+      Group {
+        LayoutMode: TopScrolling;
+        ScrollbarStyle: $C.@DefaultScrollbarStyle;
+        FlexWeight: 1;
+        Padding: (Left: 10);
+
+        Label {
+          Text: "World (/ft world)";
+          Anchor: (Height: 28, Bottom: 4);
+          Style: (FontSize: 18, RenderBold: true, RenderUppercase: true);
+        }
+        Group #WorldRows {
+          LayoutMode: Top;
+          Anchor: (Bottom: 12);
+        }
+
+        Label {
+          Text: "NPCs (/ft npcs)";
+          Anchor: (Height: 28, Bottom: 4);
+          Style: (FontSize: 18, RenderBold: true, RenderUppercase: true);
+        }
+        Group #NpcsRows {
+          LayoutMode: Top;
+          Anchor: (Bottom: 12);
+        }
+
+        Label {
+          Text: "Per player (/ft phasing)";
+          Anchor: (Height: 28, Bottom: 4);
+          Style: (FontSize: 18, RenderBold: true, RenderUppercase: true);
+        }
+        Group #PhasingRows {
+          LayoutMode: Top;
+          Anchor: (Bottom: 12);
+        }
+
+        $C.@SecondaryTextButton #ReloadButton {
+          @Text = "Reload config.json";
+          @Anchor = (Width: 260, Top: 6);
+        }
+      }
+    }
+  }
+}
+
+$C.@BackButton {}

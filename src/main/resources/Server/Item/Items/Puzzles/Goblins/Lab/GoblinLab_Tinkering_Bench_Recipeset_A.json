@@ -1,0 +1,202 @@
+{
+  "TranslationProperties": {
+    "Name": "server.items.GoblinLab_Tinkering_Bench_Recipeset_A.name",
+    "Description": "server.items.GoblinLab_Tinkering_Bench_Recipeset_A.description"
+  },
+  "PlayerAnimationsId": "Block",
+  "BlockType": {
+    "Group": "GoblinLab_Broken_Repairables",
+    "DrawType": "Model",
+    "VariantRotation": "NESW",
+    "CustomModel": "Blocks/Benches/Goblin_Augment_Boiler.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "Blocks/Benches/Goblin_Augment_Boiler_Texture.png"
+      }
+    ],
+    "CustomModelAnimation": "Blocks/Benches/Goblin_Augment_Boiler_Off_Idle.blockyanim",
+    "Looping": true,
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "ForgottenTemple_PhasedUpgrade",
+            "Failed": {
+              "Type": "ForgottenTemple_SharedLab",
+              "Next": {
+                "Type": "Serial",
+                "Interactions": [
+                  {
+                    "Type": "AugmentCondition",
+                    "Failed": {
+                      "Type": "OpenCustomUI",
+                      "Page": {
+                        "Id": "AugmentMessage",
+                        "Key": "server.customUI.augmentable.noPower"
+                      }
+                    },
+                    "RequiredAugmentTags": [
+                      "goblin_lab_power"
+                    ],
+                    "Next": {
+                      "Type": "OpenCustomUI",
+                      "Page": {
+                        "Id": "AugmentUpgrade"
+                      },
+                      "Next": {
+                        "Type": "ForgottenTemple_LabCondition",
+                        "Key": "goblin_lab_recipe_a",
+                        "Level": 0,
+                        "Exact": true,
+                        "Next": {
+                          "Type": "Repeat",
+                          "Repeat": -1,
+                          "OnItemChangeBehavior": "Ignore",
+                          "Rules": {
+                            "InterruptedBy": [
+                              "Primary",
+                              "Secondary",
+                              "Ability1",
+                              "Ability2",
+                              "Ability3",
+                              "Use",
+                              "Pick"
+                            ]
+                          },
+                          "ForkInteractions": {
+                            "Interactions": [
+                              {
+                                "Type": "ForgottenTemple_LabCondition",
+                                "Key": "goblin_lab_recipe_a",
+                                "Level": 0,
+                                "Exact": true,
+                                "OnItemChangeBehavior": "Ignore",
+                                "Next": {
+                                  "Type": "Simple",
+                                  "RunTime": 0.5,
+                                  "OnItemChangeBehavior": "Ignore"
+                                }
+                              }
+                            ]
+                          },
+                          "Failed": {
+                            "Type": "ForgottenTemple_SharedLab",
+                            "Next": {
+                              "Type": "SignalNearbyVolumes",
+                              "OnItemChangeBehavior": "Ignore",
+                              "MatchKey": "GoblinLabRecipeA",
+                              "MatchValue": "true",
+                              "Radius": 0,
+                              "SignalKeys": [
+                                "GoblinLabRecipeA"
+                              ],
+                              "SignalValues": [
+                                "On"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "State": {
+      "Definitions": {
+        "On": {
+          "Group": "GoblinLab_Repaired_Repairables",
+          "CustomModelAnimation": "Blocks/Benches/Goblin_Augment_Boiler_On_Idle.blockyanim",
+          "Looping": true,
+          "CustomModel": "Blocks/Benches/Goblin_Augment_Boiler.blockymodel",
+          "CustomModelTexture": [
+            {
+              "Texture": "Blocks/Benches/Goblin_Augment_Boiler_Texture.png"
+            }
+          ],
+          "DrawType": "Model",
+          "Particles": [
+            {
+              "SystemId": "Upgrade_Celebration",
+              "PositionOffset": {
+                "Y": -0.3,
+                "Z": 0.8,
+                "X": 0.2
+              }
+            }
+          ],
+          "AmbientSoundEventId": null,
+          "InteractionHint": null
+        }
+      }
+    },
+    "BlockEntity": {
+      "Components": {
+        "AugmentBlock": {
+          "ProgressionKey": "goblin_lab_recipe_a",
+          "Upgrades": [
+            {
+              "State": "On",
+              "Cost": [
+                {
+                  "ItemId": "Ingredient_Scraps",
+                  "Quantity": 15
+                },
+                {
+                  "ItemId": "Ingredient_Gadget_Assembly",
+                  "Quantity": 3
+                },
+                {
+                  "ItemId": "Ingredient_Spider_Silk",
+                  "Quantity": 2
+                }
+              ],
+              "RequiredAugmentTags": [
+                "goblin_lab_power"
+              ],
+              "GrantsAugmentTags": [
+                "goblin_lab_recipe_a"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "HitboxType": "Bench_Workbench3",
+    "Material": "Solid",
+    "AmbientSoundEventId": "SFX_GoblinLab_Broken_Device",
+    "Particles": [
+      {
+        "SystemId": "Goblin_Decorative_Broken",
+        "PositionOffset": {
+          "Y": -2,
+          "X": -1
+        },
+        "RotationOffset": {
+          "Yaw": -15
+        }
+      }
+    ],
+    "InteractionHint": "server.interactionHints.repair",
+    "TextureComputedColor": "#4C4146"
+  },
+  "Quality": "Developer",
+  "MaxStack": 1,
+  "Icon": "Icons/ItemsGenerated/GoblinLab_Tinkering_Bench_Recipeset_A.png",
+  "IconProperties": {
+    "Scale": 0.35,
+    "Rotation": [
+      22.5,
+      45,
+      22.5
+    ],
+    "Translation": [
+      11,
+      -18
+    ]
+  }
+}

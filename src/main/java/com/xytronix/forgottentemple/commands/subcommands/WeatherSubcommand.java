@@ -26,10 +26,9 @@ public class WeatherSubcommand extends AbstractPlayerCommand {
     private static final Map<String, String> WEATHER_PRESETS = new LinkedHashMap<>();
 
     static {
-        WEATHER_PRESETS.put("default", "ForgottenTemple_Custom");
-        WEATHER_PRESETS.put("custom", "ForgottenTemple_Custom");
-
         WEATHER_PRESETS.put("temple", "Forgotten_Temple");
+        WEATHER_PRESETS.put("default", "Forgotten_Temple");
+        WEATHER_PRESETS.put("custom", "Forgotten_Temple");
         WEATHER_PRESETS.put("base", "Forgotten_Temple");
 
         WEATHER_PRESETS.put("sunny", "Zone1_Sunny");
@@ -61,8 +60,8 @@ public class WeatherSubcommand extends AbstractPlayerCommand {
         WEATHER_PRESETS.put("blood", "Blood_Moon");
         WEATHER_PRESETS.put("creative", "Creative_Hub");
 
-        WEATHER_PRESETS.put("skylands", "Skylands/Skylands_Sunny");
-        WEATHER_PRESETS.put("mystic", "Skylands/Skylands_Mystic_Forest_Cloudy");
+        WEATHER_PRESETS.put("skylands", "Skylands_Sunny");
+        WEATHER_PRESETS.put("mystic", "Skylands_Mystic_Forest_Cloudy");
 
         WEATHER_PRESETS.put("none", "");
         WEATHER_PRESETS.put("off", "");

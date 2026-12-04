@@ -1,0 +1,292 @@
+{
+  "TranslationProperties": {
+    "Name": "server.items.GoblinLab_Console.name"
+  },
+  "PlayerAnimationsId": "Block",
+  "BlockType": {
+    "Group": "GoblinLab_Broken_Repairables",
+    "DrawType": "Model",
+    "Material": "Solid",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/Benches/Goblin_Console.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "Blocks/Benches/Goblin_Console_Texture.png"
+      }
+    ],
+    "CustomModelAnimation": "Blocks/Benches/Goblin_Console_Off_Idle.blockyanim",
+    "Looping": true,
+    "HitboxType": "Bench_Alchemy",
+    "VariantRotation": "NESW",
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "ForgottenTemple_PhasedUpgrade",
+            "Failed": {
+              "Type": "AugmentCondition",
+              "Failed": {
+                "Type": "OpenCustomUI",
+                "Page": {
+                  "Id": "AugmentMessage",
+                  "Key": "server.customUI.augmentable.noPower"
+                }
+              },
+              "RequiredAugmentTags": [
+                "goblin_lab_power"
+              ],
+              "Next": {
+                "Type": "OpenCustomUI",
+                "Page": {
+                  "Id": "GoblinLabConsole"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "State": {
+      "Definitions": {
+        "FixedT1": {
+          "Group": "GoblinLab_Repaired_Repairables",
+          "CustomModel": "Blocks/Benches/Goblin_Console.blockymodel",
+          "CustomModelTexture": [
+            {
+              "Texture": "Blocks/Benches/Goblin_Console_Texture.png"
+            }
+          ],
+          "CustomModelAnimation": "Blocks/Benches/Goblin_Console_On_Idle.blockyanim",
+          "Looping": true,
+          "DrawType": "Model",
+          "Light": {
+            "Color": "#7CF",
+            "Radius": 2
+          },
+          "Particles": [
+            {
+              "SystemId": "Block_Break_Dust"
+            }
+          ],
+          "AmbientSoundEventId": null,
+          "Interactions": {
+            "Use": {
+              "Interactions": [
+                {
+                  "Type": "ForgottenTemple_PhasedUpgrade",
+                  "Failed": {
+                    "Type": "AugmentCondition",
+                    "Failed": {
+                      "Type": "OpenCustomUI",
+                      "Page": {
+                        "Id": "AugmentMessage",
+                        "Key": "server.customUI.augmentable.noPower"
+                      }
+                    },
+                    "RequiredAugmentTags": [
+                      "goblin_lab_power"
+                    ],
+                    "Next": {
+                      "Type": "OpenCustomUI",
+                      "Page": {
+                        "Id": "GoblinLabConsole"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "FixedT2": {
+          "Group": "GoblinLab_Repaired_Repairables",
+          "CustomModel": "Blocks/Benches/Goblin_Console.blockymodel",
+          "CustomModelTexture": [
+            {
+              "Texture": "Blocks/Benches/Goblin_Console_Texture.png"
+            }
+          ],
+          "CustomModelAnimation": "Blocks/Benches/Goblin_Console_On_Idle.blockyanim",
+          "Looping": true,
+          "DrawType": "Model",
+          "Light": {
+            "Color": "#F94",
+            "Radius": 2
+          },
+          "Particles": [
+            {
+              "SystemId": "Block_Gem_Sparks",
+              "Color": "#FFC080",
+              "TargetEntityPart": "Entity"
+            }
+          ],
+          "AmbientSoundEventId": null,
+          "Interactions": {
+            "Use": {
+              "Interactions": [
+                {
+                  "Type": "ForgottenTemple_PhasedUpgrade",
+                  "Failed": {
+                    "Type": "AugmentCondition",
+                    "Failed": {
+                      "Type": "OpenCustomUI",
+                      "Page": {
+                        "Id": "AugmentMessage",
+                        "Key": "server.customUI.augmentable.noPower"
+                      }
+                    },
+                    "RequiredAugmentTags": [
+                      "goblin_lab_power"
+                    ],
+                    "Next": {
+                      "Type": "OpenCustomUI",
+                      "Page": {
+                        "Id": "GoblinLabConsole"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "FixedT3": {
+          "Group": "GoblinLab_Repaired_Repairables",
+          "CustomModel": "Blocks/Benches/Goblin_Console.blockymodel",
+          "CustomModelAnimation": "Blocks/Benches/Goblin_Console_On_Idle.blockyanim",
+          "Looping": true,
+          "CustomModelTexture": [
+            {
+              "Texture": "Blocks/Benches/Goblin_Console_Texture.png"
+            }
+          ],
+          "DrawType": "Model",
+          "Light": {
+            "Color": "#F4F",
+            "Radius": 2
+          },
+          "Particles": [
+            {
+              "SystemId": "Block_Gem_Sparks",
+              "Color": "#FF80FF",
+              "TargetEntityPart": "Entity"
+            }
+          ],
+          "AmbientSoundEventId": null,
+          "Interactions": {
+            "Use": {
+              "Interactions": [
+                {
+                  "Type": "ForgottenTemple_PhasedUpgrade",
+                  "Failed": {
+                    "Type": "AugmentCondition",
+                    "Failed": {
+                      "Type": "OpenCustomUI",
+                      "Page": {
+                        "Id": "AugmentMessage",
+                        "Key": "server.customUI.augmentable.noPower"
+                      }
+                    },
+                    "RequiredAugmentTags": [
+                      "goblin_lab_power"
+                    ],
+                    "Next": {
+                      "Type": "OpenCustomUI",
+                      "Page": {
+                        "Id": "GoblinLabConsole"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "BlockEntity": {
+      "Components": {
+        "AugmentBlock": {
+          "ProgressionKey": "goblin_breach_duration",
+          "Upgrades": [
+            {
+              "State": "FixedT1",
+              "Cost": [
+                {
+                  "ItemId": "Ingredient_Scraps",
+                  "Quantity": 10
+                },
+                {
+                  "ItemId": "Ingredient_Crystal_Void",
+                  "Quantity": 2
+                }
+              ],
+              "RequiredAugmentTags": [
+                "goblin_lab_power"
+              ]
+            },
+            {
+              "State": "FixedT2",
+              "Cost": [
+                {
+                  "ItemId": "Ingredient_Crystal_Void",
+                  "Quantity": 8
+                },
+                {
+                  "ItemId": "Ingredient_Voidheart",
+                  "Quantity": 2
+                }
+              ],
+              "RequiredAugmentTags": [
+                "goblin_lab_power"
+              ]
+            },
+            {
+              "State": "FixedT3",
+              "Cost": [
+                {
+                  "ItemId": "Ingredient_Voidheart",
+                  "Quantity": 5
+                },
+                {
+                  "ItemId": "Ingredient_Enkindled_Resource",
+                  "Quantity": 4
+                },
+                {
+                  "ItemId": "Ingredient_Deep_Resource",
+                  "Quantity": 2
+                }
+              ],
+              "RequiredAugmentTags": [
+                "goblin_lab_power"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "AmbientSoundEventId": "SFX_GoblinLab_Broken_Device",
+    "Particles": [
+      {
+        "SystemId": "Goblin_Decorative_Broken"
+      }
+    ],
+    "TextureComputedColor": "#514331",
+    "InteractionHint": "server.interactionHints.open"
+  },
+  "Quality": "Developer",
+  "MaxStack": 1,
+  "IconProperties": {
+    "Scale": 0.4,
+    "Rotation": [
+      18,
+      52,
+      23
+    ],
+    "Translation": [
+      8,
+      -14
+    ]
+  },
+  "Icon": "Icons/ItemsGenerated/GoblinLab_Console.png"
+}

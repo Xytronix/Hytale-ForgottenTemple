@@ -153,10 +153,32 @@ class TempleWorldTemplateTest {
     }
 
     @Test
+    void retailTemplateConfigJsonNextToInstanceBsonIsReplacedByTheImportedConfig() throws Exception {
+        Path assets = temporary.resolve("assets");
+        Path template = authorTemplate(assets);
+        // retail Assets.zip ships Server/Instances/Forgotten_Temple/config.json next to instance.bson
+        Files.writeString(template.resolve("config.json"), "{\"DisplayName\":\"retail asset config\",\"DeleteOnRemove\":true}");
+        Path universe = temporary.resolve("universe");
+        Path world = universe.resolve("worlds/ForgottenTemple");
+
+        TempleWorldTemplate.create(assets, world, new BsonDocument(), TempleLayout.CHAPTER1);
+
+        BsonDocument config = BsonUtil.readDocumentNow(world.resolve("config.json"));
+        assertNotNull(config);
+        assertEquals("Forgotten Temple", config.getString("DisplayName").getValue());
+        assertFalse(config.getBoolean("DeleteOnRemove").getValue());
+        assertEquals(
+                BsonUtil.readDocumentNow(template.resolve("instance.bson")).get("SpawnProvider"),
+                config.get("SpawnProvider"));
+        assertTrue(Files.isRegularFile(world.resolve("chunks/4.4.region.bin")));
+        assertNoStagingWorld(universe);
+    }
+
+    @Test
     void failedConfigPublicationRollsBackCopiedFilesAndKeepsOtherSaves() throws Exception {
         Path assets = temporary.resolve("assets");
         Path template = authorTemplate(assets);
-        Files.writeString(template.resolve("config.json"), "authored conflict");
+        Files.writeString(template.resolve(".forgotten-temple-template"), "authored conflict");
         Path universe = temporary.resolve("universe");
         Path world = universe.resolve("worlds/ForgottenTemple");
         Path existing = universe.resolve("worlds/OtherWorld/resources/TriggerVolumeData.json");
@@ -235,7 +257,7 @@ class TempleWorldTemplateTest {
         try (var files = Files.walk(template)) {
             for (Path file : files.filter(Files::isRegularFile).toList()) {
                 String relative = template.relativize(file).toString();
-                if (!relative.equals("instance.bson")) {
+                if (!relative.equals("instance.bson") && !relative.equals("config.json")) {
                     assertArrayEquals(Files.readAllBytes(file), Files.readAllBytes(world.resolve(relative)), relative);
                 }
             }

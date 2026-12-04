@@ -13,18 +13,22 @@ import org.junit.jupiter.api.Test;
 
 class CompatibilityTest {
     @Test
-    void packagedManifestTargetsHytale07FromPatch7AndMatchesProjectVersion() throws Exception {
+    void packagedManifestTargetsHytale077AndPre7AndMatchesProjectVersion() throws Exception {
         try (var stream = getClass().getResourceAsStream("/manifest.json")) {
             assertNotNull(stream);
             var manifest = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8))
                     .getAsJsonObject();
-            assertEquals(">=0.7.7 <0.8.0", manifest.get("ServerVersion").getAsString());
+            assertEquals(
+                    ">=0.7.7 <0.8.0 || >=0.8.0-pre.7 <0.9.0",
+                    manifest.get("ServerVersion").getAsString());
             var range = SemverRange.fromString(manifest.get("ServerVersion").getAsString());
             assertTrue(range.satisfies(Semver.fromString("0.7.7")));
             assertTrue(range.satisfies(Semver.fromString("0.7.8")));
+            assertTrue(range.satisfies(Semver.fromString("0.8.0-pre.7")));
+            assertTrue(range.satisfies(Semver.fromString("0.8.0")));
             assertFalse(range.satisfies(Semver.fromString("0.7.6")));
             assertFalse(range.satisfies(Semver.fromString("0.8.0-pre.6")));
-            assertFalse(range.satisfies(Semver.fromString("0.8.0")));
+            assertFalse(range.satisfies(Semver.fromString("0.9.0")));
             assertEquals(
                     System.getProperty("project.version"),
                     manifest.get("Version").getAsString());
@@ -32,6 +36,13 @@ class CompatibilityTest {
                     ForgottenTempleMod.class.getName(), manifest.get("Main").getAsString());
             assertTrue(manifest.get("IncludesAssetPack").getAsBoolean());
         }
+    }
+
+    @Test
+    void testsRunOnTheServerVersionTheBuildNames() {
+        String expected = System.getProperty("hytale.test.server.version");
+        assertNotNull(expected);
+        assertEquals(expected, SemverRange.class.getPackage().getImplementationVersion());
     }
 
     @Test

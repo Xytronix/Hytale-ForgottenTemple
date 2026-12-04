@@ -1,1 +1,1 @@
-{ "Parent": "ForgottenTemple", "World": { "AllowBlockBreaking": true, "AllowBlockGathering": true, "AllowBlockPlacement": true, "BlockedRootInteractionTags": [ "Type=Bed" ] }, "Combat": { "DisableNPCIncomingDamage": false } }
+{ "Parent": "ForgottenTemple_Base", "World": { "AllowBlockBreaking": true, "AllowBlockGathering": true, "AllowBlockPlacement": true, "BlockedRootInteractionTags": [ "Type=Bed" ] }, "Combat": { "DisableNPCIncomingDamage": false } }

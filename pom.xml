@@ -5,12 +5,13 @@
 
     <groupId>com.xytronix.forgottentemple</groupId>
     <artifactId>Hytale-ForgottenTemple</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
     <packaging>jar</packaging>
 
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
-        <hytale.server.version>0.7.7</hytale.server.version>
+        <hytale.server.version>0.8.0-pre.7</hytale.server.version>
+        <hytale.release.version>0.7.7</hytale.release.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
@@ -72,8 +73,35 @@
                     <argLine>-Djava.util.logging.manager=com.hypixel.hytale.logger.backend.HytaleLogManager</argLine>
                     <systemPropertyVariables>
                         <project.version>${project.version}</project.version>
+                        <hytale.test.server.version>${hytale.server.version}</hytale.test.server.version>
                     </systemPropertyVariables>
                 </configuration>
+                <executions>
+                    <execution>
+                        <id>test-on-release-server</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <reportsDirectory>${project.build.directory}/surefire-reports-${hytale.release.version}</reportsDirectory>
+                            <classpathDependencyExcludes>
+                                <classpathDependencyExclude>com.hypixel.hytale:Server</classpathDependencyExclude>
+                            </classpathDependencyExcludes>
+                            <additionalClasspathDependencies>
+                                <additionalClasspathDependency>
+                                    <groupId>com.hypixel.hytale</groupId>
+                                    <artifactId>Server</artifactId>
+                                    <version>${hytale.release.version}</version>
+                                </additionalClasspathDependency>
+                            </additionalClasspathDependencies>
+                            <systemPropertyVariables>
+                                <project.version>${project.version}</project.version>
+                                <hytale.test.server.version>${hytale.release.version}</hytale.test.server.version>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>com.diffplug.spotless</groupId>

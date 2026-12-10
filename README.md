@@ -18,7 +18,7 @@ Instead of sending players into throwaway instances, Forgotten Temple gives the 
 
 Requires Hytale Server 0.8.0 or a later 0.8 release, or 0.9.0-pre.1 or a later 0.9 pre-release. One jar runs on both.
 
-Put `Hytale-ForgottenTemple-1.2.0.jar` in your server's `mods` folder and open the settings with `/ft`.
+Put `Hytale-ForgottenTemple-1.2.1.jar` in your server's `mods` folder and open the settings with `/ft`.
 
 ## Per-player Goblin Lab (phasing)
 

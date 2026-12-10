@@ -10,8 +10,8 @@
 
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
-        <hytale.server.version>0.8.0-pre.7</hytale.server.version>
-        <hytale.release.version>0.7.7</hytale.release.version>
+        <hytale.server.version>0.9.0-pre.1</hytale.server.version>
+        <hytale.release.version>0.8.0</hytale.release.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 

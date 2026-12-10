@@ -26,19 +26,13 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Resolves every Hytale class, method and field the mod's compiled classes reference against the server jar on the
- * test classpath. The build runs it once against 0.8.0-pre.7 and once against 0.7.7, so a call that exists on only one
- * line fails the build even when no other test executes it. The only allowed gap is the pre-release
- * {@code IWorldGen.generate} shape, which is never called on 0.7.7.
+ * test classpath. The build runs it once against 0.9.0-pre.1 and once against 0.8.0, so a call that exists on only one
+ * line fails the build even when no other test executes it.
  */
 class ServerLinkageTest {
 
-    private static final String RELEASE = "0.7.7";
-    private static final Set<String> ONLY_ON_PRE_RELEASE = Set.of(
-            "com/hypixel/hytale/server/core/work/WorkItem", "com/hypixel/hytale/server/core/work/WorkItem.completed");
-
     @Test
     void everyHytaleReferenceLinksOnTheTestServer() throws Exception {
-        boolean release = RELEASE.equals(System.getProperty("hytale.test.server.version"));
         ClassLoader loader = getClass().getClassLoader();
         Set<String> missing = new TreeSet<>();
         List<Path> classes;
@@ -49,7 +43,7 @@ class ServerLinkageTest {
             ClassModel model = ClassFile.of().parse(Files.readAllBytes(file));
             for (PoolEntry entry : model.constantPool()) {
                 String problem = check(entry, loader);
-                if (problem != null && !(release && allowedOnRelease(problem, model))) {
+                if (problem != null) {
                     missing.add(model.thisClass().asInternalName() + " -> " + problem);
                 }
             }
@@ -58,16 +52,6 @@ class ServerLinkageTest {
                 new TreeSet<String>(),
                 missing,
                 "references missing on server " + System.getProperty("hytale.test.server.version"));
-    }
-
-    private static boolean allowedOnRelease(String problem, ClassModel model) {
-        String owner = model.thisClass().asInternalName();
-        if (!owner.equals("com/xytronix/forgottentemple/worldgen/ForgottenTempleWorldGen")) {
-            return false;
-        }
-        String key = problem.contains(" ") ? problem.substring(0, problem.indexOf(' ')) : problem;
-        return ONLY_ON_PRE_RELEASE.contains(key)
-                || key.startsWith("com/hypixel/hytale/server/core/universe/world/worldgen/IWorldGen.generate");
     }
 
     private static String check(PoolEntry entry, ClassLoader loader) {

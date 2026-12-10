@@ -485,7 +485,6 @@ public final class ForgottenTempleMod extends JavaPlugin {
             worldConfig.setSavingConfig(true);
             worldConfig.setSavingPlayers(true);
             worldConfig.setCanSaveChunks(true);
-            worldConfig.setSaveNewChunks(true);
             worldConfig.setDisplayName(TEMPLE_DISPLAY_NAME);
             if (worldConfig.getCrashRecovery() == null) {
                 worldConfig.setCrashRecovery(new CrashRecoveryConfig());

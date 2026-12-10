@@ -51,7 +51,7 @@ class TempleWorldTemplateTest {
         assertFalse(config.getBoolean("DeleteOnRemove").getValue());
         assertTrue(config.getBoolean("IsSavingPlayers").getValue());
         assertTrue(config.getBoolean("IsSavingChunks").getValue());
-        assertTrue(config.getBoolean("SaveNewChunks").getValue());
+        assertFalse(config.containsKey("SaveNewChunks"));
         assertFalse(config.getDocument("Plugin").containsKey("Instance"));
         assertEquals(
                 authored.getDocument("Plugin").get("OtherAuthoredPlugin"),

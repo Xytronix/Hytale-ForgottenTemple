@@ -47,7 +47,7 @@ final class TempleWorldTemplate {
         config.put("DeleteOnRemove", BsonBoolean.FALSE);
         config.put("IsSavingPlayers", BsonBoolean.TRUE);
         config.put("IsSavingChunks", BsonBoolean.TRUE);
-        config.put("SaveNewChunks", BsonBoolean.TRUE);
+        config.remove("SaveNewChunks");
         config.put("ResourceStorage", new BsonDocument("Type", new BsonString("Hytale")));
         BsonDocument plugins = config.getDocument("Plugin", null);
         if (plugins != null) {

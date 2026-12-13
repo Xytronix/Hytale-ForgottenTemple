@@ -13,7 +13,7 @@ Turn it on with `/ft phasing lab on`. The temple stays one shared world, but eac
 - Each player powers and upgrades their own generator, electric fence, teleporter pads, recipe benches and console. Use a station once to see the cost, and again within 10 seconds to pay.
 - A player who has not powered their own generator cannot pass the electric fence.
 - Each player repairs the Ancient Gateway once for themselves. Open breaches stay shared, so anyone can join a breach another player opened. A breach lasts as long as the console of the player who opened it allows.
-- Memories work as in vanilla, with one shared pool for the whole server.
+- Memories work as in vanilla, with one shared pool for the whole server. [PerPlayerMemories](https://github.com/Xytronix/PerPlayerMemories) gives each player their own memories.
 - Turning phasing off brings back the shared lab and keeps everyone's progress for later.
 
 Check a player's progress with `/ft phasing status` and clear one player's progress with `/ft phasing reset <player>`.

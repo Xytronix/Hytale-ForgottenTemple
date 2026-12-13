@@ -10,8 +10,6 @@
 
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
-        <hytale.server.version>0.9.0-pre.1</hytale.server.version>
-        <hytale.release.version>0.8.0</hytale.release.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
@@ -34,7 +32,7 @@
         <dependency>
             <groupId>com.hypixel.hytale</groupId>
             <artifactId>Server</artifactId>
-            <version>${hytale.server.version}</version>
+            <version>${hytale.pre-release.version}</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
@@ -45,6 +43,7 @@
         </dependency>
     </dependencies>
 
+    <!-- hytale.release.version and hytale.pre-release.version are set by ./hytale-mvn, or by -D to reproduce a build -->
     <build>
         <resources>
             <resource>
@@ -73,7 +72,7 @@
                     <argLine>-Djava.util.logging.manager=com.hypixel.hytale.logger.backend.HytaleLogManager</argLine>
                     <systemPropertyVariables>
                         <project.version>${project.version}</project.version>
-                        <hytale.test.server.version>${hytale.server.version}</hytale.test.server.version>
+                        <hytale.test.server.version>${hytale.pre-release.version}</hytale.test.server.version>
                     </systemPropertyVariables>
                 </configuration>
                 <executions>
@@ -102,6 +101,18 @@
                         </configuration>
                     </execution>
                 </executions>
+            </plugin>
+            <plugin>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.4.1</version>
+                <configuration>
+                    <archive>
+                        <manifestEntries>
+                            <Hytale-Release>${hytale.release.version}</Hytale-Release>
+                            <Hytale-Pre-Release>${hytale.pre-release.version}</Hytale-Pre-Release>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>com.diffplug.spotless</groupId>

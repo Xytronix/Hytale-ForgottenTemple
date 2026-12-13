@@ -1,0 +1,33 @@
+#!/bin/sh
+# Runs Maven with the newest Hytale Server release and pre-release from Hytale Maven.
+# HYTALE_RELEASE and HYTALE_PRE_RELEASE select exact versions instead; with both set, nothing is fetched.
+set -eu
+
+latest() {
+    url="https://maven.hytale.com/$1/com/hypixel/hytale/Server/maven-metadata.xml"
+    metadata=$(curl -fsSL "$url") || { echo "hytale-mvn: cannot read $url" >&2; exit 1; }
+    version=$(printf '%s\n' "$metadata" | sed -n 's:.*<latest>\(.*\)</latest>.*:\1:p')
+    if [ "$(printf '%s\n' "$version" | wc -l)" -ne 1 ] || [ -z "$version" ] \
+        || ! printf '%s\n' "$metadata" | grep -Fq "<version>$version</version>"; then
+        echo "hytale-mvn: $url has no single listed <latest> version" >&2
+        exit 1
+    fi
+    printf '%s\n' "$version"
+}
+
+check() {
+    printf '%s\n' "$2" | grep -Eqx "$3" || { echo "hytale-mvn: '$2' is not a Hytale $1 version" >&2; exit 1; }
+}
+
+release=${HYTALE_RELEASE:-}
+[ -n "$release" ] || release=$(latest release) || exit 1
+pre_release=${HYTALE_PRE_RELEASE:-}
+[ -n "$pre_release" ] || pre_release=$(latest pre-release) || exit 1
+check release "$release" '[0-9]+(\.[0-9]+)+'
+check pre-release "$pre_release" '[0-9]+\.[0-9]+\.[0-9]+-pre\.[0-9]+(\.[0-9]+)*'
+echo "Hytale release $release, pre-release $pre_release" >&2
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    echo "Hytale release $release, pre-release $pre_release" >> "$GITHUB_STEP_SUMMARY"
+fi
+
+exec mvn -Dhytale.release.version="$release" -Dhytale.pre-release.version="$pre_release" "$@"

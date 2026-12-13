@@ -18,6 +18,8 @@ Requires Hytale Server 0.8.0 or a later 0.8 release, or 0.9.0-pre.1 or a later 0
 
 Put `Hytale-ForgottenTemple-1.2.1.jar` in your server's `mods` folder and open the settings with `/ft`.
 
+To build it yourself, run `./hytale-mvn clean verify` (JDK 27, Maven 3.9+, curl). It compiles for Java 25 against the newest Hytale pre-release from Hytale Maven and runs the tests against both that and the newest release. The jar records both in `META-INF/MANIFEST.MF` as `Hytale-Pre-Release` and `Hytale-Release`; to reproduce a build, set `HYTALE_RELEASE` and `HYTALE_PRE_RELEASE` to those versions.
+
 Commands, settings and the temple are explained on the [wiki](https://wiki.hytalemodding.dev/mod/forgotten-temple). Downloads are on [CurseForge](https://www.curseforge.com/hytale/mods/the-forgotten-temple).
 
 ## License

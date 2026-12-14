@@ -33,12 +33,12 @@ What each option does and its default are in [Settings](/mod/forgotten-temple/se
 
 | Command | What it does |
 |---|---|
-| `/ft weather <preset or asset>` | Force the temple weather. `none` lets the weather change on its own. Without an argument it shows the current weather. |
-| `/ft time <preset or HH:MM>` | Freeze the temple clock. `none` lets time run. Without an argument it shows the current time setting. |
+| `/ft weather [preset or asset]` | Force the temple weather. Without an argument it shows the current weather. |
+| `/ft time [preset or HH:MM]` | Freeze the temple clock. Without an argument it shows the current time setting. |
 | `/ft phasing reset <player>` | Clear one player's Goblin Lab progress. Takes a name or UUID. Merchant stock and memories stay as they are. |
 | `/ft phasing status [player]` | Show Goblin Lab progress for one player, or for everyone with progress. |
 | `/ft status` | Show every setting. |
 | `/ft reload` | Load `config.json` again after editing it by hand. |
 | `/ft debug [on or off]` | Turn verbose logging on or off. |
 
-The presets for weather and time are in [Settings](/mod/forgotten-temple/settings#time-and-weather). `/ft phasing reset` and `/ft phasing status` also work from the server console.
+The presets for weather and time are in [Settings](/mod/forgotten-temple/settings#time-and-weather). Only `/ft phasing reset` and `/ft phasing status` work from the server console. All other `/ft` commands run in game.

@@ -32,23 +32,6 @@ import java.util.logging.Level;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/**
- * Per-player view of the phased cells: an outbound packet filter that rewrites the block packets ({@code SetChunk},
- * also the shared {@code CachedPacket<SetChunk>}, {@code ServerSetBlock}, {@code ServerSetBlocks}) every player in the
- * temple world receives while {@link Phasing#isActive} holds, so each player sees the looks of their own levels (see
- * {@link PhaseCell}). The original packet is swallowed and the replacement written with {@code writeNoCache} on the
- * same thread, so packet order is kept. With phasing off nothing is rewritten.
- *
- * <p>Every server packet passes {@code PacketAdapters.__handleOutbound} in {@code PacketHandler.writePacket} (0.7.7 b258
- * PacketHandler.java:388-389, 0.8.0-pre.7 b297 :399-400). Rewrites are cached per server packet (held weakly: the
- * section's {@code CachedPacket} is renewed whenever the section changes, b258 BlockSection.java:212-213/1008-1053) and
- * per view signature, so every player at the same view of a section shares one encoded {@code CachedPacket}.
- *
- * <p>Refresh asks the player's {@code ChunkTracker} to reload the phased sections ({@code removeForReload(x, y, z)},
- * b258 ChunkTracker.java:638, b297 :761); the reload pass ({@code reloadSection}, b258 :1380-1410, b297 :1506-1536)
- * re-sends them through {@code PacketHandler.write} (b258 :1590), i.e. through this filter, which decides the view at
- * write time. A section that is still loading gets its view when its in-flight load is written.
- */
 public final class PhasingView {
     private static final HytaleLogger LOGGER = HytaleLogger.forEnclosingClass();
     private static final long RETRY_NANOS = 2_000_000_000L;
@@ -59,7 +42,6 @@ public final class PhasingView {
 
     private static final Filter FILTER = new Filter();
     private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
-    /** Server packet (CachedPacket, or the data array of a plain SetChunk) to its section's view cache. */
     private static final Map<Object, SectionInfo> INFOS = Collections.synchronizedMap(new WeakHashMap<>());
 
     private static volatile ViewRules rules;
@@ -102,7 +84,6 @@ public final class PhasingView {
         rules = null;
     }
 
-    /** Sends the player their current view of every phased section they have loaded. Any thread. */
     public static void refresh(@Nonnull PlayerRef player) {
         World world = worldOf(player);
         if (world == null || !TempleLabState.isTempleWorld(world)) {
@@ -119,7 +100,6 @@ public final class PhasingView {
         REFRESHES.increment();
     }
 
-    /** {@link #refresh} for every player in the temple world. Any thread. */
     public static void refreshAll() {
         Universe universe = Universe.get();
         if (universe == null) {
@@ -149,7 +129,6 @@ public final class PhasingView {
         return worldUuid == null || universe == null ? null : universe.getWorld(worldUuid);
     }
 
-    /** Block assets (re)loaded: resolve the cells again on next use. */
     private static void invalidate() {
         synchronized (PhasingView.class) {
             rules = null;
@@ -159,7 +138,6 @@ public final class PhasingView {
         }
     }
 
-    /** The resolved cells; rebuilt lazily (at most every 2 s while some block id does not resolve). */
     @Nullable
     static ViewRules rules() {
         ViewRules current = rules;
@@ -259,10 +237,6 @@ public final class PhasingView {
         }
     }
 
-    /**
-     * Per section: the rules it was built from, its phased cells ({@code null} = none) and the rewrite per view
-     * signature. An entry built from rules that are no longer current (block assets reloaded) counts as a miss.
-     */
     private static final class SectionInfo {
         @Nullable
         final ViewRules rules;
@@ -279,7 +253,6 @@ public final class PhasingView {
         }
     }
 
-    /** Logs a rewrite failure at most once a minute, with the number of failures since the last log. */
     private static void warnFailure(RuntimeException failure) {
         FAILURES.increment();
         long now = System.nanoTime();
@@ -291,7 +264,6 @@ public final class PhasingView {
         }
     }
 
-    /** Per-thread re-entry guard and decode buffers. */
     private static final class Scratch {
         boolean writing;
         byte[] bytes = new byte[0];
@@ -376,7 +348,6 @@ public final class PhasingView {
                 }
                 return true;
             } catch (RuntimeException failure) {
-                // Never break the connection: on any failure the player gets the world's packet.
                 warnFailure(failure);
                 return false;
             } finally {
@@ -389,14 +360,8 @@ public final class PhasingView {
         }
     }
 
-    /** Index of the fence's spark sound, resolved once the sound assets are loaded (-1: not yet / unknown). */
     private static volatile int fenceSparks = -1;
 
-    /**
-     * Review F14: the fence volume plays its spark sound every 0.5 s at the volume centre to every player in range
-     * ({@code PlaySoundEffect} -> {@code SoundUtil.playSoundEvent3d}, release/pre identical). A player whose own
-     * generator is powered is shown the fence as air, so their copy of that sound is dropped.
-     */
     private static boolean dropFenceSparks(PacketHandler handler, PlaySoundEvent3D sound) {
         if (!Phasing.isEnabled() || !(handler instanceof GamePacketHandler game)) {
             return false;
@@ -501,7 +466,6 @@ public final class PhasingView {
         return (ToClientPacket) view;
     }
 
-    /** The encoded view of {@code signature} for the section packet, or {@link #UNCHANGED}. */
     @Nonnull
     private static Object render(ViewRules.Section section, long signature, SetChunk chunk, Scratch scratch) {
         scratch.arrays();
@@ -517,9 +481,6 @@ public final class PhasingView {
         }
         SetChunk copy = new SetChunk(chunk);
         copy.data = SectionCodec.encode(scratch.blocks, scratch.fillers, scratch.rotations);
-        // The world's light belongs to the world's blocks; with a block swapped it would light the player's section
-        // wrongly. The server itself sends no light when its light is invalid (BlockSection.getCachedChunkPacket) and
-        // never sends global light by default, so the client lights such a section from the blocks it was sent.
         copy.localLight = null;
         copy.globalLight = null;
         return CachedPacket.cache(copy);

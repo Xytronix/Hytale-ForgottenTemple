@@ -30,20 +30,6 @@ import java.util.logging.Level;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/**
- * Per-player upgrade of a Goblin Lab station, in front of the station's vanilla Use chain (assets put the vanilla
- * chain under {@code Failed}). With phasing active in the temple it upgrades the station for the acting player only:
- * reads the next level and its cost from the block's own {@code AugmentBlock} config (vanilla
- * {@code AugmentUpgrades.tryUpgrade}, release/pre identical), checks the player's own {@code RequiredAugmentTags}
- * (as per-player levels: tag {@code goblin_lab_power} = the player's power level), takes the cost from the acting
- * player, raises the player's level in {@link PhaseStore} and refreshes their view. It never changes world blocks,
- * block entities, flags or volumes. With phasing off, outside the temple or on a block without an AugmentBlock it
- * fails, so {@code Failed} runs vanilla.
- *
- * <p>The Ancient Gateway ({@link Phasing#GATE}) is paid once per player but stays one shared block: see
- * {@link #decideGate}. Its repair changes the world block only when the first player pays for it, exactly as vanilla's
- * upgrade does.
- */
 public class PhasedUpgradeInteraction extends SimpleInstantInteraction {
     public static final String ID = "ForgottenTemple_PhasedUpgrade";
 
@@ -53,7 +39,6 @@ public class PhasedUpgradeInteraction extends SimpleInstantInteraction {
                     + " on in the temple world. Fails otherwise, so Failed runs the vanilla chain.")
             .build();
 
-    /** Called on the world thread after a player's level rose through this interaction. */
     public interface Listener {
         void upgraded(
                 @Nonnull Ref<EntityStore> actor,
@@ -72,12 +57,10 @@ public class PhasedUpgradeInteraction extends SimpleInstantInteraction {
 
     private static final UseConfirm CONFIRM = new UseConfirm();
 
-    /** A player left the server: their pending cost preview is dropped. */
     static void forget(@Nonnull java.util.UUID player) {
         CONFIRM.forget(player);
     }
 
-    /** What a Use would do for this player; pure decision, unit tested. */
     enum Outcome {
         UPGRADE,
         MAXED,
@@ -107,15 +90,10 @@ public class PhasedUpgradeInteraction extends SimpleInstantInteraction {
         return Outcome.UPGRADE;
     }
 
-    /** What a Use of the Ancient Gateway does while phasing is active; pure decision, unit tested. */
     enum GateOutcome {
-        /** No power of the player's own: the vanilla chain shows the no-power message. */
         NEEDS_POWER,
-        /** Paid: the vanilla chain (summon page, or the open breach's page). */
         VANILLA,
-        /** Not paid: two-step payment; the world's gateway is already repaired and stays as it is. */
         PAY,
-        /** Not paid and the world's gateway is still broken: two-step payment that also repairs it as vanilla does. */
         PAY_AND_REPAIR
     }
 
@@ -252,11 +230,6 @@ public class PhasedUpgradeInteraction extends SimpleInstantInteraction {
                 outcome == GateOutcome.PAY_AND_REPAIR ? " and repaired the world's gateway" : "");
     }
 
-    /**
-     * The world's side of vanilla {@code AugmentUpgrades.tryUpgrade} for the gateway's next level (release/pre identical:
-     * level, save mark, {@code ReplaceBlock} or {@code State}, then {@code recordProgression}, which raises the flag only
-     * in a played instance copy, as vanilla). The cost is taken by the caller from the acting player.
-     */
     private static void repairWorldGate(
             @Nonnull World world, @Nonnull BlockPosition target, @Nonnull AugmentBlock block) {
         Ref<ChunkStore> ref = BlockModule.getBlockEntity(world, target.x, target.y, target.z);
@@ -292,12 +265,6 @@ public class PhasedUpgradeInteraction extends SimpleInstantInteraction {
         }
     }
 
-    /**
-     * The simulation pass must not charge or grant a second time; it only mirrors the server's branch, including the
-     * station check (a block that is not a phased station fails, so its vanilla chain runs). It runs after the server
-     * tick, so it must not decide again from levels the server tick just changed (a gateway payment would read as
-     * "paid"); {@code SimpleInstantInteraction.simulateTick0} copies a server {@code Failed} into the simulation.
-     */
     @Override
     protected void simulateFirstRun(
             @Nonnull InteractionType type,

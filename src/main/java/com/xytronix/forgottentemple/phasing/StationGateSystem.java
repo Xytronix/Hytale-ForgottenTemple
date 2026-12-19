@@ -26,35 +26,16 @@ import java.util.logging.Level;
 import javax.annotation.Nonnull;
 import org.joml.Vector3d;
 
-/**
- * Per-player station effects that need the player's position, while phasing is active in the temple: the electric
- * fence gate ({@link FenceGate}: players without their own power are put back in front of the fence) and the teleporter
- * pads ({@link PadLink}: players with their own teleporter are moved to the partner pad). It never changes world blocks,
- * volumes or flags.
- *
- * <p>Vanilla pad volumes: they teleport on ENTER whenever the WORLD teleporter is {@code Active} (a world upgraded in
- * 1.1.1 before phasing was switched on). While phasing is active every player near a pad carries vanilla's
- * {@link IgnoreTriggerVolumes} marker (checked before the volume's ENTER, {@code TriggerVolumeTickingSystem.isTriggerExempt}),
- * so only FT decides who teleports; the marker is removed again as soon as the player is away from the pads or phasing
- * is not active (also near a pad), and in every other world, so a marker saved with a player does not outlive it.
- */
 final class StationGateSystem extends EntityTickingSystem<EntityStore> {
     private static final HytaleLogger LOGGER = HytaleLogger.forEnclosingClass();
-    /** After a pad teleport the player must leave both pads (and this long must pass) before the next one. */
     static final long PAD_COOLDOWN_MS = 2000;
 
     private final Map<UUID, Long> padCooldown = new ConcurrentHashMap<>();
 
-    /** A player left the server: forget their pad cooldown (it only matters while they are online). */
     void forget(@Nonnull UUID player) {
         padCooldown.remove(player);
     }
 
-    /**
-     * FT's pad marker for a player in the temple: {@code TRUE} put it on, {@code FALSE} take it off, {@code null} leave
-     * it. Only while phasing is active and only near a pad; with phasing off it goes at once, also near a pad, so the
-     * vanilla pads work again (review 2 N1b).
-     */
     @javax.annotation.Nullable
     static Boolean padMarker(boolean active, boolean nearPad, boolean ignoring) {
         boolean wanted = active && nearPad;
@@ -76,10 +57,6 @@ final class StationGateSystem extends EntityTickingSystem<EntityStore> {
             @Nonnull CommandBuffer<EntityStore> commandBuffer) {
         World world = store.getExternalData().getWorld();
         if (!TempleLabState.isTempleWorld(world)) {
-            // A player who left the temple (respawn, teleport, logout near a pad) while FT's pad marker was on keeps
-            // it, also saved with the player: remove it so trigger volumes in other worlds fire again. Vanilla never
-            // puts this marker on players (only TriggerVolumesPlugin registers it and TriggerVolumeTickingSystem reads
-            // it, b258/b297 :285), so a player carrying it got it from here.
             if (chunk.getArchetype().contains(IgnoreTriggerVolumes.getComponentType())) {
                 commandBuffer.removeComponent(chunk.getReferenceTo(index), IgnoreTriggerVolumes.getComponentType());
             }
@@ -149,7 +126,6 @@ final class StationGateSystem extends EntityTickingSystem<EntityStore> {
         LOGGER.at(Level.INFO).log("Phasing: %s used the %s teleporter pad", player.getUsername(), pad);
     }
 
-    /** Creative players and FT admins are never pushed by the fence (review F13). */
     private static boolean exempt(@javax.annotation.Nullable Player player, @Nonnull UUID uuid) {
         return (player != null && player.getGameMode() == GameMode.Creative)
                 || PermissionsModule.get().hasPermission(uuid, "forgottentemple.admin");

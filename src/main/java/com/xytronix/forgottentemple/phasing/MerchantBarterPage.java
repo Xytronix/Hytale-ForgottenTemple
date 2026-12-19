@@ -37,12 +37,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/**
- * The vanilla barter page ({@code Pages/BarterPage.ui}, same selectors, translations and trade rules as
- * {@link BarterPage}, b258/b297 shop/barter/BarterPage.java:80-306) reading and writing the opening player's own stock
- * from {@link MerchantStock} instead of the global {@link BarterShopState}. The clock is the vanilla shop clock
- * ({@link BarterShopState#getShopGameTime}: the default world's time, since the temple pauses its own).
- */
 final class MerchantBarterPage extends InteractiveCustomUIPage<BarterPage.BarterEventData> {
     private static final int CARDS_PER_ROW = 3;
 
@@ -57,7 +51,6 @@ final class MerchantBarterPage extends InteractiveCustomUIPage<BarterPage.Barter
         this.player = playerRef.getUuid();
     }
 
-    /** The player's stock plus the trades of its seed. */
     private record View(
             @Nonnull BarterTrade[] trades,
             @Nonnull int[] stock,
@@ -80,7 +73,6 @@ final class MerchantBarterPage extends InteractiveCustomUIPage<BarterPage.Barter
         return new View(trades(asset, entry.seed), entry.stock, entry.nextRefresh);
     }
 
-    /** Vanilla {@code ShopInstanceState.getResolvedTrades} / {@code resolveTradeSlots} for one seed. */
     @Nonnull
     static BarterTrade[] trades(@Nonnull BarterShopAsset asset, long seed) {
         if (!asset.hasTradeSlots()) {
@@ -191,7 +183,6 @@ final class MerchantBarterPage extends InteractiveCustomUIPage<BarterPage.Barter
         }
     }
 
-    /** Affordability and stock of one card (vanilla build and updateAfterTrade). */
     private static void setCard(
             @Nonnull UICommandBuilder commandBuilder,
             @Nonnull String selector,
@@ -288,7 +279,6 @@ final class MerchantBarterPage extends InteractiveCustomUIPage<BarterPage.Barter
         if (payments == null) {
             return;
         }
-        // Reserve the stock first: two pages of the same player cannot both spend the last unit.
         if (!MerchantStock.stock().take(player, shopAsset.getId(), tradeIndex, quantity)) {
             return;
         }
@@ -377,7 +367,6 @@ final class MerchantBarterPage extends InteractiveCustomUIPage<BarterPage.Barter
         return affordable(container, Map.of(itemId, 1), matching);
     }
 
-    /** Vanilla {@code BarterPage.getRefreshTimerText} (b258/b297 BarterPage.java:440-482) for the player's restock. */
     @Nullable
     private Message refreshText(@Nullable Instant nextRefresh, @Nonnull Instant now) {
         if (shopAsset == null || shopAsset.getRefreshInterval() == null || nextRefresh == null) {

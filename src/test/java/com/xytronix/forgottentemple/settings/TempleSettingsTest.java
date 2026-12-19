@@ -36,12 +36,10 @@ class TempleSettingsTest {
         return out;
     }
 
-    /** Runs a setter on a mod without a server: the field is assigned before world/save side effects fail. */
     private static void set(TempleSettings.Toggle toggle, ForgottenTempleMod mod, boolean value) {
         try {
             toggle.set().accept(mod, value);
         } catch (RuntimeException | LinkageError noServer) {
-            // applyToTempleWorld / applyNpcProtection / logging need a running server
         }
     }
 

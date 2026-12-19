@@ -85,7 +85,7 @@ public class TempleBlockBreakSystem extends EntityEventSystem<EntityStore, Break
             String blockId = blockType != null ? blockType.getId() : "null";
             LOGGER.log(
                     Level.INFO,
-                    "[BlockBreak] world={0} isTemple={1} pos=({2},{3},{4}) blockId={5} inSpawn={6} protectWorld={7} protectSpawn={8}",
+                    "[BlockBreak] world=%s isTemple=%s pos=(%s,%s,%s) blockId=%s inSpawn=%s protectWorld=%s protectSpawn=%s",
                     new Object[] {
                         world.getName(),
                         isTemple,
@@ -101,11 +101,11 @@ public class TempleBlockBreakSystem extends EntityEventSystem<EntityStore, Break
 
         if (protectionManager.shouldDenyBlockBreak(world, x, y, z, event.getBlockType())) {
             if (debug) {
-                LOGGER.log(Level.INFO, "[BlockBreak] DENIED at ({0},{1},{2})", new Object[] {x, y, z});
+                LOGGER.log(Level.INFO, "[BlockBreak] DENIED at (%s,%s,%s)", new Object[] {x, y, z});
             }
             event.setCancelled(true);
         } else if (debug) {
-            LOGGER.log(Level.INFO, "[BlockBreak] ALLOWED at ({0},{1},{2})", new Object[] {x, y, z});
+            LOGGER.log(Level.INFO, "[BlockBreak] ALLOWED at (%s,%s,%s)", new Object[] {x, y, z});
         }
     }
 

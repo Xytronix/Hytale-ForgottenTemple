@@ -156,7 +156,6 @@ class TempleWorldTemplateTest {
     void retailTemplateConfigJsonNextToInstanceBsonIsReplacedByTheImportedConfig() throws Exception {
         Path assets = temporary.resolve("assets");
         Path template = authorTemplate(assets);
-        // retail Assets.zip ships Server/Instances/Forgotten_Temple/config.json next to instance.bson
         Files.writeString(template.resolve("config.json"), "{\"DisplayName\":\"retail asset config\",\"DeleteOnRemove\":true}");
         Path universe = temporary.resolve("universe");
         Path world = universe.resolve("worlds/ForgottenTemple");

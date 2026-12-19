@@ -24,11 +24,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 
-/**
- * Resolves every Hytale class, method and field the mod's compiled classes reference against the server jar on the
- * test classpath. The build runs it once against the pre-release and once against the release, so a call that exists
- * on only one line fails the build even when no other test executes it.
- */
 class ServerLinkageTest {
 
     @Test

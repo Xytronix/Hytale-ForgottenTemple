@@ -17,9 +17,15 @@ $C.@Container {
     LayoutMode: Top;
 
     Label {
-      Text: "Every change applies at once, is saved to config.json and runs the matching /ft command.";
+      Text: "Each change runs the matching /ft command. Check the server log if config.json cannot be saved.";
       Anchor: (Height: 24, Bottom: 8);
       Style: (FontSize: 13, TextColor: #919191);
+    }
+
+    Label #WeatherNotice {
+      Visible: false;
+      Anchor: (Height: 30, Bottom: 8);
+      Style: (FontSize: 14, TextColor: #ffd580);
     }
 
     Group {

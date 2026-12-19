@@ -28,6 +28,18 @@ final class TempleWorldTemplate {
                 : null;
     }
 
+    static boolean isTempleSave(Path worldPath, BsonDocument config) throws IOException {
+        Path marker = worldPath.resolve(IMPORT_MARKER);
+        if (!Files.notExists(marker, LinkOption.NOFOLLOW_LINKS)) {
+            return Files.isRegularFile(marker, LinkOption.NOFOLLOW_LINKS) && existingLayout(worldPath) != null;
+        }
+        if (config.isString("GameplayConfig") && config.getString("GameplayConfig").getValue().startsWith("ForgottenTemple_")) {
+            return true;
+        }
+        BsonDocument generator = config.getDocument("WorldGen", null);
+        return generator != null && generator.isString("Type") && generator.getString("Type").getValue().equals("ForgottenTemple");
+    }
+
     static void create(Path assetRoot, Path worldPath, BsonDocument userOptions, TempleLayout layout)
             throws IOException {
         if (Files.exists(worldPath, LinkOption.NOFOLLOW_LINKS)) {
@@ -118,8 +130,6 @@ final class TempleWorldTemplate {
             public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {
                 Path relative = template.relativize(file);
                 String name = relative.toString();
-                // instance.bson is the authored config (vanilla InstancesPlugin reads only that); retail Assets.zip
-                // also ships a config.json next to it. FT writes the world's own config.json from instance.bson.
                 if (name.equals("instance.bson") || name.equals("config.json")) {
                     return FileVisitResult.CONTINUE;
                 }

@@ -11,11 +11,6 @@ import com.hypixel.hytale.server.npc.instructions.Action;
 import java.util.EnumSet;
 import javax.annotation.Nonnull;
 
-/**
- * NPC action type {@value #TYPE}: the vanilla {@code OpenBarterShop} config ({@code "Shop"}), registered under a fresh
- * FT id because {@code BuilderFactory.add} refuses duplicate names (b258/b297 BuilderFactory.java:44). Same reading
- * as the vanilla {@code BuilderActionOpenBarterShop} (b258/b297 npcshop/npc/builders/BuilderActionOpenBarterShop.java).
- */
 public final class MerchantOpenBarterShopBuilder extends BuilderActionBase {
     public static final String TYPE = "ForgottenTemple_OpenBarterShop";
 

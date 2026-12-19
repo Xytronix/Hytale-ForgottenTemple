@@ -15,7 +15,6 @@ class UseConfirmTest {
     void firstUseOnlyShowsTheCostSecondUsePays() {
         assertFalse(confirm.confirm(alice, generator, 0));
         assertTrue(confirm.confirm(alice, generator, 1000));
-        // paid: the next Use shows the cost of the next level again
         assertFalse(confirm.confirm(alice, generator, 2000));
     }
 

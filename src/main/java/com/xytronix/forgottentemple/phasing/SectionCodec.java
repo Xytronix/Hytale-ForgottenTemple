@@ -3,15 +3,6 @@ package com.xytronix.forgottentemple.phasing;
 import java.util.Arrays;
 import javax.annotation.Nonnull;
 
-/**
- * Decodes and re-encodes the {@code data} of a {@code SetChunk} packet: three palettes (block id, filler, rotation),
- * each {@code [type byte][palette]} with type Empty/HalfByte/Byte/Short, palette = {@code short n; n x (internal id,
- * int external id, short count); values}, little endian; HalfByte packs two values per byte, even index in the high
- * nibble. Mirrors {@code BlockSection.serializeForPacket} (0.7.7 b258 :769-800) and the
- * {@code *SectionPalette.serializeForPacket} methods (HalfByte :370-389, Byte :365-384, Short :335-354), identical on
- * 0.8.0-pre.7 b297. The encoder picks the palette type like {@code AbstractSectionPalette.from} (b258 :161-165, b297
- * :234): Empty when the only id is 0, HalfByte below 16 ids, Byte below 256, else Short.
- */
 final class SectionCodec {
     static final int SIZE = 32 * 32 * 32;
     static final int EMPTY = 0;
@@ -28,7 +19,6 @@ final class SectionCodec {
         return (y & 31) << 10 | (z & 31) << 5 | (x & 31);
     }
 
-    /** Fills the three arrays ({@link #SIZE} each) from {@code data}; throws on malformed data. */
     static void decode(@Nonnull byte[] data, @Nonnull int[] blocks, @Nonnull int[] fillers, @Nonnull int[] rotations) {
         int offset = readPalette(data, 0, blocks);
         offset = readPalette(data, offset, fillers);
@@ -63,7 +53,6 @@ final class SectionCodec {
         offset += 2;
         int keyBytes = type == SHORT ? 2 : 1;
         int entryBytes = keyBytes + 4 + 2;
-        // Internal -> external lookup sized from the largest internal id in this palette.
         int maxInternal = -1;
         for (int i = 0, at = offset; i < entries; i++, at += entryBytes) {
             maxInternal = Math.max(maxInternal, keyBytes == 2 ? u16(in, at) : in[at] & 0xFF);
@@ -115,7 +104,6 @@ final class SectionCodec {
         out[at + 3] = (byte) (v >>> 24);
     }
 
-    /** The distinct values of one array in first-seen order, their counts and the internal id of every value. */
     private static final class Palette {
         final IntIntMap internalOf = new IntIntMap(16);
         int[] distinct = new int[16];
@@ -218,7 +206,6 @@ final class SectionCodec {
         }
     }
 
-    /** Open-addressing int to non-negative int map; {@link #get} returns -1 when absent. */
     static final class IntIntMap {
         private int[] keys;
         private int[] values;

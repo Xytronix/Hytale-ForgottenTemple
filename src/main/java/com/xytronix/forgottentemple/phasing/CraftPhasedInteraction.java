@@ -10,11 +10,6 @@ import com.hypixel.hytale.server.core.modules.interaction.interaction.config.Sim
 import com.hypixel.hytale.server.core.universe.world.World;
 import javax.annotation.Nonnull;
 
-/**
- * Succeeds (runs {@code Next}) only while phasing is active in the temple world, else fails so {@code Failed} runs the
- * 1.1.1 chain. No side effects, so the simulation pass may run it as well. Used by the Goblin bench to check the ACTING
- * player's own power ({@code ForgottenTemple_LabCondition goblin_lab_power}) instead of the world's augment tags.
- */
 public class CraftPhasedInteraction extends SimpleInstantInteraction {
     public static final String ID = "ForgottenTemple_Phased";
 

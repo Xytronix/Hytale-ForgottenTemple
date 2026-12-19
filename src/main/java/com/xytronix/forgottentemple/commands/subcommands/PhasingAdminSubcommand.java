@@ -9,10 +9,6 @@ import java.util.Arrays;
 import java.util.concurrent.CompletableFuture;
 import javax.annotation.Nonnull;
 
-/**
- * {@code /ft phasing reset <player>} and {@code /ft phasing status [player]}: per-player Goblin Lab progress. Work from
- * chat and the console (the store and the view refresh are thread-safe, so nothing here needs a world thread).
- */
 public class PhasingAdminSubcommand extends AbstractAsyncCommand {
     public enum Kind {
         RESET("reset", "Clear one player's Goblin Lab progress: /ft phasing reset <player name|uuid>"),
@@ -55,7 +51,6 @@ public class PhasingAdminSubcommand extends AbstractAsyncCommand {
         return CompletableFuture.completedFuture(null);
     }
 
-    /** The words after the first {@code command} word of the input ({@code ft phasing reset Alice} -> reset, Alice). */
     static String[] wordsAfter(String input, String command) {
         String[] tokens = input.trim().split("\\s+");
         for (int i = 0; i < tokens.length; i++) {

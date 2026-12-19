@@ -27,19 +27,9 @@ import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/**
- * Per-player Goblin Lab progress for phasing, keyed by player UUID. Levels use the vanilla progression keys of the lab
- * stations ({@code goblin_lab_power}, {@code goblin_lab_teleporter}, {@code goblin_lab_recipe_a|b|c},
- * {@code goblin_breach_duration}, ...), with the same absolute level the vanilla {@code AugmentProgression} would
- * record ({@code ProgressionLevelOffset + level}). Plain Java, no server types, so it is unit tested directly.
- *
- * <p>Thread-safe. Saving runs on one background thread and writes a snapshot through a temporary file, so a world
- * thread never waits for the disk.
- */
 public final class PhaseStore {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-    /** One player's record as stored in {@code phasing.json}. */
     static final class Entry {
         String name;
         Map<String, Integer> levels = new ConcurrentHashMap<>();
@@ -63,7 +53,6 @@ public final class PhaseStore {
         load();
     }
 
-    /** The player's level for a progression key, 0 if never reached. */
     public int level(@Nullable UUID player, @Nonnull String key) {
         if (player == null) {
             return 0;
@@ -80,7 +69,6 @@ public final class PhaseStore {
         return level(player, key) > 0;
     }
 
-    /** Whether the player has any progress at all (fast path for the packet filter). */
     public boolean hasAny(@Nullable UUID player) {
         if (player == null) {
             return false;
@@ -89,7 +77,6 @@ public final class PhaseStore {
         return entry != null && !entry.levels.isEmpty();
     }
 
-    /** Raises the player's level for the key to at least {@code level}. Returns whether it changed. */
     public boolean raise(@Nonnull UUID player, @Nonnull String key, int level) {
         if (level <= 0) {
             return false;
@@ -107,10 +94,6 @@ public final class PhaseStore {
         return true;
     }
 
-    /**
-     * Remembers the player's last known name and activity, for admin commands about offline players. Saved, so the
-     * same-name tie-break of {@link #resolve} still holds after a restart.
-     */
     public void seen(@Nonnull UUID player, @Nullable String name, long now) {
         Entry entry = players.computeIfAbsent(player, k -> new Entry());
         if (name != null) {
@@ -120,7 +103,6 @@ public final class PhaseStore {
         scheduleSave();
     }
 
-    /** Removes all progress of the player (the name is kept). Returns whether there was any. */
     public boolean reset(@Nonnull UUID player) {
         Entry entry = players.get(player);
         if (entry == null || entry.levels.isEmpty()) {
@@ -131,7 +113,6 @@ public final class PhaseStore {
         return true;
     }
 
-    /** A UUID string, or a last known name (case-insensitive), to a player UUID known to the store. */
     @Nullable
     public UUID resolve(@Nonnull String nameOrUuid) {
         try {
@@ -157,14 +138,12 @@ public final class PhaseStore {
         return entry == null ? null : entry.name;
     }
 
-    /** A copy of the player's levels, sorted by key. */
     @Nonnull
     public Map<String, Integer> levels(@Nonnull UUID player) {
         Entry entry = players.get(player);
         return entry == null ? Collections.emptyMap() : new TreeMap<>(entry.levels);
     }
 
-    /** Players with any progress. */
     @Nonnull
     public List<UUID> playersWithProgress() {
         List<UUID> out = new ArrayList<>();
@@ -176,7 +155,6 @@ public final class PhaseStore {
         return out;
     }
 
-    /** Called with the player's UUID after every change of their levels (on the changing thread). */
     public void addListener(@Nonnull Consumer<UUID> listener) {
         listeners.add(listener);
     }
@@ -202,7 +180,6 @@ public final class PhaseStore {
         }
     }
 
-    /** Writes any pending change and stops the save thread. */
     public void close() {
         saver.shutdown();
         try {
@@ -230,7 +207,6 @@ public final class PhaseStore {
         if (stored == null) {
             return;
         }
-        // Parse into a local map first: one bad record is skipped with a warning, the others load.
         Map<UUID, Entry> parsed = new ConcurrentHashMap<>();
         int skipped = 0;
         for (Map.Entry<String, Entry> record : stored.entrySet()) {
@@ -247,7 +223,6 @@ public final class PhaseStore {
         }
     }
 
-    /** One stored record, or null if it is unusable (bad uuid key, null entry). */
     @Nullable
     static Entry parse(@Nullable String uuid, @Nullable Entry entry) {
         if (uuid == null || entry == null) {
@@ -271,13 +246,11 @@ public final class PhaseStore {
         return copy;
     }
 
-    /** Copies the file aside (the next save rewrites it from what was loaded) and warns once. */
     private void keepAside(String why) {
         Path aside = file.resolveSibling(file.getFileName() + ".unreadable-" + System.currentTimeMillis());
         try {
             Files.copy(file, aside, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException ignored) {
-            // The warning below still names the original file.
         }
         warn.accept("Phasing: " + file + ": " + why + "; copied the file to " + aside);
     }

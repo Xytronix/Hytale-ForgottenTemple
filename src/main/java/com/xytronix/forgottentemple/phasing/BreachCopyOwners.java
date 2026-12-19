@@ -14,12 +14,6 @@ import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/**
- * The owner of every per-player breach copy, by event UUID ({@code phasing-breach-copies.txt}, one
- * {@code "<event uuid> <player uuid>"} line each). A copy is a persistent world event: Hytale saves it and resumes it
- * after a restart, but rebuilds its stages from the asset, so the owner its location searches for comes from here.
- * Plain Java, unit tested. Thread-safe; writes are small and synchronous (one line per copy).
- */
 final class BreachCopyOwners {
     private final Path file;
     private final Consumer<String> warn;

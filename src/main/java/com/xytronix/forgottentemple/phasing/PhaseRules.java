@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.Nonnull;
 
-/** Every phased cell of the Chapter1 lab: the stations' cells ({@link LabStations}), recipe sets/bench ({@link CraftGate}) and console ({@link ConsoleBreach}) and the memory statue
- * ({@link MemoryStatue}). */
 public final class PhaseRules {
     private PhaseRules() {}
 

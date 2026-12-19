@@ -17,7 +17,6 @@ class BarterStockTest {
     private static final String SHOP = "Kweebec_Merchant";
     private final AtomicLong seeds = new AtomicLong(100);
 
-    /** Day {@code day} after the game epoch at {@code hour}:00. */
     private static Instant at(long day, int hour) {
         return BarterStock.ZERO_YEAR.plus(Duration.ofDays(day)).plus(Duration.ofHours(hour));
     }
@@ -29,7 +28,6 @@ class BarterStockTest {
 
     @Test
     void restockScheduleMatchesVanilla() {
-        // Interval 3 days, hour 6: day 3 before 06:00 restocks the same day; after it, on day 6.
         assertEquals(at(3, 6), BarterStock.nextRestock(at(3, 5), 3, 6));
         assertEquals(at(6, 6), BarterStock.nextRestock(at(3, 6), 3, 6));
         assertEquals(at(6, 6), BarterStock.nextRestock(at(4, 23), 3, 6));

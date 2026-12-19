@@ -43,10 +43,6 @@ public class TempleNPCDamageSystem extends EntityEventSystem<EntityStore, Damage
         this.debugSupplier = debugSupplier;
     }
 
-    /**
-     * Whole-temple NPC protection covers the spawn area too; the spawn-area switch adds protection against players for
-     * NPCs standing inside the spawn area.
-     */
     static boolean cancels(boolean wholeTemple, boolean protectAtSpawn, boolean byPlayer, boolean npcAtSpawn) {
         return wholeTemple || (protectAtSpawn && byPlayer && npcAtSpawn);
     }
@@ -90,7 +86,6 @@ public class TempleNPCDamageSystem extends EntityEventSystem<EntityStore, Damage
                     TempleDamageSystem.playerAttacker(event) != null,
                     protectionManager.isInProtectedLandArea(store, ref))) {
                 cancel = true;
-                // like vanilla's damage filters: a refused hit does not push the NPC either
                 commandBuffer.tryRemoveComponent(ref, KnockbackComponent.getComponentType());
             }
         }
@@ -98,7 +93,7 @@ public class TempleNPCDamageSystem extends EntityEventSystem<EntityStore, Damage
             event.setCancelled(true);
         }
         if (debugSupplier.get()) {
-            LOGGER.log(Level.INFO, "[NPCDamage] {0}", cancel ? "DENIED" : "ALLOWED");
+            LOGGER.log(Level.INFO, "[NPCDamage] %s", cancel ? "DENIED" : "ALLOWED");
         }
     }
 

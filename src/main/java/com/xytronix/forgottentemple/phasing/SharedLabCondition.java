@@ -9,12 +9,6 @@ import com.hypixel.hytale.server.core.modules.interaction.interaction.CooldownHa
 import com.hypixel.hytale.server.core.modules.interaction.interaction.config.SimpleInstantInteraction;
 import javax.annotation.Nonnull;
 
-/**
- * Succeeds only while the lab is shared (phasing not active in this world). Guards vanilla chains that write the
- * shared lab from a per-player reading: the lab resync root interaction ({@code Forgotten_Temple_Persistance_Resync},
- * run by the lab's {@code Initialized=false} volumes on enter) checks the entering player's level and then signals the
- * world's volumes, which would power the shared lab for everyone.
- */
 public class SharedLabCondition extends SimpleInstantInteraction {
     public static final String ID = "ForgottenTemple_SharedLab";
 

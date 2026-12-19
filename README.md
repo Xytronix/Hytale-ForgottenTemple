@@ -1,24 +1,23 @@
 # Forgotten Temple
 
-Turn the Forgotten Temple into a permanent, shared world for your Hytale server.
+Turn the Forgotten Temple into one saved world that the whole server shares. In vanilla Hytale the Forgotten Temple Gateway opens a temporary copy that is deleted when its last player leaves. With this mod every player walks into the same `ForgottenTemple` world, and its blocks, NPCs and Goblin Lab upgrades stay across visits and restarts.
 
 Download it on [CurseForge](https://www.curseforge.com/hytale/mods/the-forgotten-temple).
 
 ## Features
 
-- Persistent, shared Forgotten Temple world
+- One saved Forgotten Temple world for the whole server
 - Optional per-player Goblin Lab progression
 - Optional per-player Kweebec merchant stock
-- Choice of Chapter I or pre-Chapter I temple layout
-- Protection for spawn, stations, portals and temple NPCs
-- Configurable PvP, damage, mob spawning, time and weather
-- In-game settings page for admins
+- Choice of the Chapter I or the pre-Chapter I temple layout
+- Protection for the spawn area, stations, portals and temple NPCs
+- Settings for PvP, fall damage, item loss, mob spawning, time and weather, on an in-game page for admins
 
 ## Install
 
-Requires Hytale Server 0.8.0 or a later 0.8 release, or 0.9.0-pre.1 or any later 0.9 version. One jar runs on both.
+Forgotten Temple 1.2.2 runs on Hytale 0.8.3 and 0.9.0-pre.2. One JAR runs on both.
 
-Put `Hytale-ForgottenTemple-1.2.1.jar` in your server's `mods` folder and open the settings with `/ft`.
+Put `Hytale-ForgottenTemple-1.2.2.jar` in your server's `mods` folder and restart the server. Players with `forgottentemple.admin` open the settings with `/ft`. The settings are saved in `mods/xytronix_Forgotten Temple/config.json`.
 
 Commands, settings and the temple are explained on the [wiki](https://wiki.hytalemodding.dev/mod/forgotten-temple).
 

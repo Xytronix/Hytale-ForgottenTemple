@@ -18,7 +18,6 @@ class SectionCodecTest {
         assertArrayEquals(blocks, b);
         assertArrayEquals(fillers, f);
         assertArrayEquals(rotations, r);
-        // Encoding the decoded arrays again gives the same bytes.
         assertArrayEquals(data, SectionCodec.encode(b, f, r));
         return new int[][] {b, f, r};
     }
@@ -71,8 +70,6 @@ class SectionCodecTest {
 
     @Test
     void decodesServerOrderedPalettes() {
-        // A HalfByte palette whose internal ids are listed out of order and with a gap (as a server palette after
-        // removals): internal 3 -> 7, internal 0 -> 5.
         byte[] data = new byte[1 + 2 + 2 * 7 + N / 2 + 2];
         data[0] = SectionCodec.HALF_BYTE;
         data[1] = 2;
@@ -81,7 +78,7 @@ class SectionCodecTest {
         data[10] = 0;
         data[11] = 5;
         int values = 17;
-        data[values] = (byte) 0x30; // index 0 -> internal 3, index 1 -> internal 0
+        data[values] = (byte) 0x30;
         for (int i = 1; i < N / 2; i++) {
             data[values + i] = 0x00;
         }

@@ -16,10 +16,6 @@ import java.awt.Color;
 import java.util.Locale;
 import javax.annotation.Nonnull;
 
-/**
- * {@code /ft <group>}: lists the group's options with their current values; {@code /ft <group> <option> [on|off]}
- * (one subcommand per option, so the server completes option names) changes one. An unknown option lists the group.
- */
 public class OptionGroupCommand extends AbstractPlayerCommand {
     static final String PERMISSION = "forgottentemple.admin";
 
@@ -70,7 +66,6 @@ public class OptionGroupCommand extends AbstractPlayerCommand {
         }
     }
 
-    /** The token after the first {@code word} in a command line, or null. */
     static String tokenAfter(String input, String word) {
         String[] tokens = input.trim().split("\\s+");
         for (int i = 0; i < tokens.length - 1; i++) {
@@ -81,7 +76,6 @@ public class OptionGroupCommand extends AbstractPlayerCommand {
         return null;
     }
 
-    /** The token after {@code group option} in a command line ({@code ft protect stations off} -> off), or null. */
     static String stateToken(String input, String group, String option) {
         String[] tokens = input.trim().split("\\s+");
         for (int i = 0; i < tokens.length - 2; i++) {
@@ -92,7 +86,6 @@ public class OptionGroupCommand extends AbstractPlayerCommand {
         return null;
     }
 
-    /** {@code /ft <group> <option> [on|off]}; no state toggles. */
     static final class OptionCommand extends AbstractPlayerCommand {
         private final ForgottenTempleMod plugin;
         private final Toggle toggle;
@@ -131,7 +124,6 @@ public class OptionGroupCommand extends AbstractPlayerCommand {
                     Message.raw(wanted ? toggle.onText() : toggle.offText()).color(wanted ? GREEN : RED));
         }
 
-        /** on/enable/true, off/disable/false, no state = toggle; anything else = null. */
         static Boolean parseState(String state, boolean current) {
             if (state == null) {
                 return !current;

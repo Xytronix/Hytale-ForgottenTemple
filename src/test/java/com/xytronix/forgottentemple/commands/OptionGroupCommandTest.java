@@ -12,7 +12,6 @@ class OptionGroupCommandTest {
         assertEquals("on", OptionGroupCommand.stateToken("/ft spawn safe on", "spawn", "safe"));
         assertEquals("ON", OptionGroupCommand.stateToken("FT NPCS DAMAGE ON", "npcs", "damage"));
         assertNull(OptionGroupCommand.stateToken("ft protect stations", "protect", "stations"));
-        // the option name may also be a group name elsewhere on the line (spawn npcs vs the npcs group)
         assertEquals("off", OptionGroupCommand.stateToken("ft spawn npcs off", "spawn", "npcs"));
     }
 

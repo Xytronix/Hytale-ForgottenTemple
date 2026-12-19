@@ -78,18 +78,18 @@ public class TempleBlockDamageSystem extends EntityEventSystem<EntityStore, Dama
             boolean isTemple = protectionManager.isTempleWorld(world);
             var blockType = event.getBlockType();
             String blockId = blockType != null ? blockType.getId() : "null";
-            LOGGER.log(Level.INFO, "[BlockDamage] world={0} isTemple={1} pos=({2},{3},{4}) blockId={5}", new Object[] {
+            LOGGER.log(Level.INFO, "[BlockDamage] world=%s isTemple=%s pos=(%s,%s,%s) blockId=%s", new Object[] {
                 world.getName(), isTemple, x, y, z, blockId
             });
         }
 
         if (protectionManager.shouldDenyBlockBreak(world, x, y, z, event.getBlockType())) {
             if (debug) {
-                LOGGER.log(Level.INFO, "[BlockDamage] DENIED at ({0},{1},{2})", new Object[] {x, y, z});
+                LOGGER.log(Level.INFO, "[BlockDamage] DENIED at (%s,%s,%s)", new Object[] {x, y, z});
             }
             event.setCancelled(true);
         } else if (debug) {
-            LOGGER.log(Level.INFO, "[BlockDamage] ALLOWED at ({0},{1},{2})", new Object[] {x, y, z});
+            LOGGER.log(Level.INFO, "[BlockDamage] ALLOWED at (%s,%s,%s)", new Object[] {x, y, z});
         }
     }
 

@@ -51,10 +51,6 @@ public class TempleDamageSystem extends EntityEventSystem<EntityStore, Damage> {
         this.debugSupplier = debugSupplier;
     }
 
-    /**
-     * Whether damage to a player is refused before PvP is looked at. Whole-temple switches cover the spawn area too;
-     * {@code /ft spawn safe} only adds protection inside it: no damage of any kind (mobs, fall, PvP, environment).
-     */
     static boolean cancelsPlayerDamage(
             boolean fall, boolean victimAtSpawn, boolean godMode, boolean safeSpawn, boolean noFallDamage) {
         if (godMode || (safeSpawn && victimAtSpawn)) {
@@ -63,10 +59,6 @@ public class TempleDamageSystem extends EntityEventSystem<EntityStore, Damage> {
         return fall && noFallDamage;
     }
 
-    /**
-     * Whether a player's hit on another player is refused. {@code /ft world pvp off} refuses it everywhere;
-     * {@code /ft spawn safe} also refuses hits from a player standing in the spawn area.
-     */
     static boolean cancelsPvP(boolean pvpDisabled, boolean safeSpawn, boolean attackerAtSpawn, boolean victimAtSpawn) {
         return pvpDisabled || (safeSpawn && (attackerAtSpawn || victimAtSpawn));
     }
@@ -104,7 +96,7 @@ public class TempleDamageSystem extends EntityEventSystem<EntityStore, Damage> {
         boolean safeSpawn = safeSpawnSupplier.get();
         boolean victimAtSpawn = safeSpawn && protectionManager.isInProtectedLandArea(store, victimRef);
         if (debug) {
-            LOGGER.log(Level.INFO, "[Damage] cause={0} godMode={1} safeSpawn={2} victimAtSpawn={3}", new Object[] {
+            LOGGER.log(Level.INFO, "[Damage] cause=%s godMode=%s safeSpawn=%s victimAtSpawn=%s", new Object[] {
                 cause, godMode, safeSpawn, victimAtSpawn
             });
         }
@@ -143,7 +135,6 @@ public class TempleDamageSystem extends EntityEventSystem<EntityStore, Damage> {
         }
     }
 
-    /** The player behind an entity or projectile damage source, or null when no player caused the damage. */
     @Nullable
     static PlayerRef playerAttacker(@Nonnull Damage event) {
         if (!(event.getSource() instanceof Damage.EntitySource entitySource)) {

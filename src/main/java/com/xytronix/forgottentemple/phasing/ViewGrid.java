@@ -10,12 +10,6 @@ import java.lang.invoke.MethodType;
 import java.lang.invoke.VarHandle;
 import javax.annotation.Nonnull;
 
-/**
- * The chunk grid of a block packet. 0.8.0-pre.7 (b297) adds {@code chunkGridNetworkId} to {@code SetChunk},
- * {@code ServerSetBlock} and {@code ServerSetBlocks} (main grid = {@code ChunkGrid.MAIN_CHUNK_GRID_NETWORK_ID} = 0,
- * b297 ChunkGrid.java:79); 0.7.7 (b258) has only the main grid. Looked up once by reflection so the one jar links on
- * both lines; the phased cells live in the main grid.
- */
 final class ViewGrid {
     private static final VarHandle SET_CHUNK = field(SetChunk.class);
     private static final VarHandle SET_BLOCK = field(ServerSetBlock.class);
@@ -31,7 +25,6 @@ final class ViewGrid {
                             "getChunkGridNetworkId",
                             MethodType.methodType(int.class, MemorySegment.class, int.class));
         } catch (ReflectiveOperationException | LinkageError absent) {
-            // 0.7.7: no chunk grids
         }
         CACHED = handle;
     }
@@ -58,7 +51,6 @@ final class ViewGrid {
         return SET_BLOCKS == null || (int) SET_BLOCKS.get(packet) == 0;
     }
 
-    /** Grid of a serialized {@code SetChunk} at offset 0. */
     static boolean isMain(@Nonnull MemorySegment setChunk) {
         if (CACHED == null) {
             return true;

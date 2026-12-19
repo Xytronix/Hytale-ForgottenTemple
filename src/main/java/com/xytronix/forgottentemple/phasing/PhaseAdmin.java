@@ -16,11 +16,6 @@ import java.util.function.Function;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/**
- * Admin side of phasing: records player names for offline resets and serves {@code /ft phasing reset|status}. A reset
- * clears the player's Goblin Lab progress in {@link PhaseStore} only; merchant stock ({@link MerchantStock}) and
- * memories are not touched.
- */
 public final class PhaseAdmin {
     private PhaseAdmin() {}
 
@@ -30,8 +25,6 @@ public final class PhaseAdmin {
                         EventPriority.LATE,
                         PlayerConnectEvent.class,
                         future -> future.thenApply(event -> {
-                            // Progress only accrues while phasing is on, so names seen then are the ones a reset
-                            // needs; with phasing off the listener does nothing (1.1.1 behaviour).
                             if (Phasing.isEnabled()) {
                                 PlayerRef ref = event.getPlayerRef();
                                 Phasing.store().seen(ref.getUuid(), ref.getUsername(), System.currentTimeMillis());
@@ -40,7 +33,6 @@ public final class PhaseAdmin {
                         }));
     }
 
-    /** What {@code /ft phasing reset|status ...} asked for. */
     public record Request(@Nonnull Kind kind, @Nullable String arg) {
         public enum Kind {
             RESET,
@@ -49,7 +41,6 @@ public final class PhaseAdmin {
         }
     }
 
-    /** Parses the words after {@code phasing}: {@code reset <player>} or {@code status [player]}. */
     @Nonnull
     public static Request parse(@Nonnull String[] words) {
         if (words.length == 0) {
@@ -66,14 +57,12 @@ public final class PhaseAdmin {
         };
     }
 
-    /** An online player's name first (exact, case-insensitive), then a UUID or a name the store has seen. */
     @Nullable
     static UUID resolve(@Nonnull String nameOrUuid, @Nonnull Function<String, UUID> online, @Nonnull PhaseStore store) {
         UUID found = online.apply(nameOrUuid);
         return found != null ? found : store.resolve(nameOrUuid);
     }
 
-    /** One line per level, sorted by key, e.g. {@code goblin_lab_power=1, goblin_lab_recipe_a=2}. */
     @Nonnull
     static String describe(@Nonnull Map<String, Integer> levels) {
         if (levels.isEmpty()) {
@@ -105,7 +94,6 @@ public final class PhaseAdmin {
         return (name == null ? "?" : name) + " (" + player + ")";
     }
 
-    /** {@code /ft phasing reset <player>}: the reply line. Any thread. */
     @Nonnull
     public static String reset(@Nonnull String nameOrUuid) {
         PhaseStore store = Phasing.store();
@@ -123,7 +111,6 @@ public final class PhaseAdmin {
                 : label(player) + " had no Goblin Lab progress.";
     }
 
-    /** {@code /ft phasing status [player]}: the reply lines. Any thread. */
     @Nonnull
     public static List<String> status(@Nullable String nameOrUuid) {
         PhaseStore store = Phasing.store();

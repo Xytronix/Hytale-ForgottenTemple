@@ -5,7 +5,7 @@ published: true
 is_index: true
 ---
 
-Forgotten Temple turns the Forgotten Temple into one permanent world that the whole server shares. Players enter it through the vanilla temple portal and find the same temple every time.
+In vanilla Hytale the Forgotten Temple Gateway opens a temporary copy of the temple. The copy is deleted when its last player leaves. Forgotten Temple replaces it with one saved world, `ForgottenTemple`, that every player on the server enters through the Gateway. Blocks, NPCs and Goblin Lab upgrades in it stay across visits and restarts.
 
 - Optional [per-player Goblin Lab](/mod/forgotten-temple/phasing#goblin-lab)
 - Optional [per-player merchant stock](/mod/forgotten-temple/phasing#merchant-stock)

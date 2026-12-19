@@ -39,28 +39,12 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.joml.Vector3d;
 
-/**
- * World events started by per-player generator powers (phasing on). Under phasing the generator's vanilla first-use
- * branch ({@code GoblinLab_Generator.json}: SetGameFlag, GlobalEventStartInteraction, SendMessage, ShowEventTitle) does
- * not run, so FT does the same here from the {@link PhasedUpgradeInteraction} listener:
- *
- * <ul>
- *   <li>first power on the server (flag {@code goblin_lab_generator_found} not set): the vanilla branch, with the global
- *       first breach placed near the player who powered it ({@link EventPlayerLocation} mode Owner);
- *   <li>later first powers: a per-player copy ({@link #COPY_EVENT}) near that player, unless an event runs within the
- *       world's ExclusionRadius of them. A copy is saved with the world like the vanilla first breach and resumes after
- *       a restart; its owner is kept in {@code phasing-breach-copies.txt} ({@link BreachCopySystem});
- *   <li>the perpetual breach picks among players who powered their generator ({@link EventPlayerLocation} mode
- *       Powered).
- * </ul>
- */
 public final class PhasedEvents {
     private static final HytaleLogger LOGGER = HytaleLogger.forEnclosingClass();
 
     static final String GENERATOR_FOUND_FLAG = "goblin_lab_generator_found";
     static final UUID FIRST_EVENT_ID = UUID.fromString("e3f1c5d2-4b6a-4f8e-9c3b-1a2b3c4d5e6f");
     static final UUID PERPETUAL_EVENT_ID = UUID.fromString("60fb3b60-0403-4475-8478-b71d817aca83");
-    /** Per-player copy of {@code Goblin_Breach_First_Event} (same stages, persistent, no instance limit). */
     static final String COPY_EVENT = "ForgottenTemple_Goblin_Breach_Copy_Event";
 
     private static volatile BreachCopyOwners copyOwners;
@@ -90,18 +74,12 @@ public final class PhasedEvents {
         });
     }
 
-    /** What a player's first generator power starts; pure decision, unit tested. */
     enum Start {
         FIRST,
         COPY,
         EXCLUDED
     }
 
-    /**
-     * @param generatorFoundLevel the universe flag {@code goblin_lab_generator_found}
-     * @param nearestEventDistanceSq squared distance from the player to the nearest running event location, negative
-     *     when unknown or none
-     */
     static Start decide(int generatorFoundLevel, double nearestEventDistanceSq, int exclusionRadius) {
         if (generatorFoundLevel <= 0) {
             return Start.FIRST;
@@ -114,7 +92,6 @@ public final class PhasedEvents {
         return Start.COPY;
     }
 
-    /** The players of {@code present} who powered their own generator; {@code null} when none (vanilla pick). */
     @Nullable
     static Set<UUID> powered(@Nonnull Iterable<UUID> present, @Nonnull ToIntFunction<UUID> powerLevel) {
         Set<UUID> result = new HashSet<>();
@@ -131,22 +108,16 @@ public final class PhasedEvents {
         return powered(present, player -> Phasing.level(player, LabStations.POWER));
     }
 
-    /** The player whose first generator power started the global first breach (persisted), or {@code null}. */
     @Nullable
     static UUID firstOwner() {
         return firstOwner;
     }
 
-    /** The owner of the event being built on this thread ({@link #startCopy}), read by location configs. */
     @Nullable
     static UUID pendingOwner() {
         return PENDING_OWNER.get();
     }
 
-    /**
-     * The player powered their own generator for the first time (phasing on, temple world, world thread). Starts the
-     * vanilla global first event on the server's first power, or a per-player copy near the player later.
-     */
     public static void onGeneratorPowered(
             @Nonnull Ref<EntityStore> actor, @Nonnull PlayerRef player, @Nonnull World templeWorld) {
         if (!Phasing.isEnabled()) {
@@ -190,15 +161,11 @@ public final class PhasedEvents {
         });
     }
 
-    /** What the vanilla first-use branch of the generator does, with the breach placed near {@code player}. */
     private static void startFirst(@Nonnull PlayerRef player, @Nonnull GameFlagsResource flags) {
         setFirstOwner(player.getUuid());
-        // SetGameFlag goblin_lab_generator_found 1 Raise (SetGameFlagInteraction.firstRun)
         flags.raise(GENERATOR_FOUND_FLAG, 1);
         GameFlagsResource.flush();
-        // GlobalEventStartInteraction e3f1c5d2 (GlobalEventStartInteraction.firstRun)
         boolean started = GlobalWorldEventManager.startEvent(FIRST_EVENT_ID);
-        // SendMessage Universe server.items.GoblinLab_Generator.FirstUse.message (SendMessageInteraction.firstRun)
         Message message = Message.translation("server.items.GoblinLab_Generator.FirstUse.message");
         for (World world : Universe.get().getWorlds().values()) {
             if (!world.isAlive()) {
@@ -208,7 +175,6 @@ public final class PhasedEvents {
                 each.sendMessage(message);
             }
         }
-        // Simple RunTime 5, then ShowEventTitle Universe (ShowEventTitleInteraction.firstRun)
         CompletableFuture.delayedExecutor(5, TimeUnit.SECONDS)
                 .execute(() -> EventTitleUtil.showEventTitleToUniverse(
                         Message.translation("server.items.GoblinLab_Generator.FirstUse.title.primary"),
@@ -223,7 +189,6 @@ public final class PhasedEvents {
                 player.getUsername(), started ? "started" : "already running");
     }
 
-    /** Starts a per-player copy of the first breach in {@code store}'s world (world thread) and saves its owner. */
     @Nullable
     static WorldEvent startCopy(@Nonnull Store<EntityStore> store, @Nonnull UUID owner) {
         WorldEvent copy;
@@ -240,10 +205,6 @@ public final class PhasedEvents {
         return copy;
     }
 
-    /**
-     * Where the player is in the main world (main world thread): their entity's position there, or their temple return
-     * point there; {@code null} if neither.
-     */
     @Nullable
     private static Vector3d mainWorldPosition(
             @Nonnull PlayerRef player, @Nonnull World main, @Nonnull Store<EntityStore> store) {
@@ -262,7 +223,6 @@ public final class PhasedEvents {
         return null;
     }
 
-    /** Squared distance to the nearest running event location in the world (LocationCondition's own source). */
     static double nearestEventDistanceSq(@Nonnull Store<EntityStore> store, @Nonnull Vector3d pos) {
         List<org.joml.Vector3i> locations = new ArrayList<>();
         store.getResource(WorldEventManager.getResourceType())

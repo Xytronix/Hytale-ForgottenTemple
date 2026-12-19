@@ -8,7 +8,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ConfigMigrationTest {
-    /** config.json as FT 1.1.1 writes it on a fresh server (every key, defaults; FreezeTime was night). */
     private static final String CONFIG_1_1_1 = """
             {
               "Debug": false,

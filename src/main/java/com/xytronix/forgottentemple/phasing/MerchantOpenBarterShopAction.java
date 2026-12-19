@@ -14,12 +14,6 @@ import com.hypixel.hytale.server.npc.sensorinfo.InfoProvider;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/**
- * Opens the barter shop for the interacting player: FT's per-player {@link MerchantBarterPage} while
- * {@code PerPlayerMerchantStock} is on and the NPC is in the temple world, else the vanilla {@link BarterPage} with
- * the global stock (exactly what vanilla {@code ActionOpenBarterShop.execute} opens, b258/b297
- * npcshop/npc/ActionOpenBarterShop.java:33-50).
- */
 final class MerchantOpenBarterShopAction extends ActionBase {
     private final String shopId;
 

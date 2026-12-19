@@ -74,7 +74,7 @@ public class TempleBlockPlaceSystem extends EntityEventSystem<EntityStore, Place
             if (debugSupplier.get()) {
                 boolean isTemple = protectionManager.isTempleWorld(world);
                 boolean inSpawn = protectionManager.isInProtectedLandArea(x, z);
-                LOGGER.log(Level.INFO, "[BlockPlace] DENIED at ({0},{1},{2}) isTemple={3} inSpawn={4}", new Object[] {
+                LOGGER.log(Level.INFO, "[BlockPlace] DENIED at (%s,%s,%s) isTemple=%s inSpawn=%s", new Object[] {
                     x, y, z, isTemple, inSpawn
                 });
             }

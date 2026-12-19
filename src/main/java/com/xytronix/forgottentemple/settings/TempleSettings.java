@@ -7,10 +7,6 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-/**
- * Every on/off option of the mod, once: the {@code /ft <group> <option>} commands and the settings page are both built
- * from this table. Each section is one command group and one page section.
- */
 public final class TempleSettings {
 
     public enum Section {
@@ -28,7 +24,6 @@ public final class TempleSettings {
             this.title = title;
         }
 
-        /** The {@code /ft} subcommand of this group. */
         public String group() {
             return group;
         }
@@ -38,10 +33,6 @@ public final class TempleSettings {
         }
     }
 
-    /**
-     * One on/off option. {@code on} reads it, {@code set} applies it (with the same meaning: true = on). {@code onText}
-     * and {@code offText} are the replies after a change and describe the state.
-     */
     public record Toggle(
             String id,
             Section section,
@@ -369,7 +360,6 @@ public final class TempleSettings {
         return null;
     }
 
-    /** The options of one group, in table order. */
     public static List<Toggle> options(Section section) {
         List<Toggle> out = new ArrayList<>();
         for (Toggle toggle : TOGGLES) {

@@ -3,17 +3,24 @@ package com.xytronix.forgottentemple;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.annotations.SerializedName;
 import com.hypixel.hytale.assetstore.AssetPack;
+import com.hypixel.hytale.builtin.weather.WeatherPlugin;
 import com.hypixel.hytale.codec.lookup.BuilderCodecMapCodec;
 import com.hypixel.hytale.codec.lookup.Priority;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.component.system.ISystem;
 import com.hypixel.hytale.event.EventPriority;
+import com.hypixel.hytale.logger.sentry.SkipSentryException;
 import com.hypixel.hytale.math.vector.Transform;
+import com.hypixel.hytale.server.core.HytaleServer;
+import com.hypixel.hytale.server.core.Options;
 import com.hypixel.hytale.server.core.asset.AssetModule;
+import com.hypixel.hytale.server.core.asset.LoadAssetEvent;
+import com.hypixel.hytale.server.core.asset.type.weather.config.Weather;
 import com.hypixel.hytale.server.core.config.CrashRecoveryConfig;
 import com.hypixel.hytale.server.core.event.events.player.PlayerConnectEvent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
@@ -31,6 +38,7 @@ import com.hypixel.hytale.server.core.universe.world.events.RemoveWorldEvent;
 import com.hypixel.hytale.server.core.universe.world.events.StartWorldEvent;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.universe.world.worldgen.provider.IWorldGenProvider;
+import com.hypixel.hytale.server.core.util.BsonUtil;
 import com.xytronix.forgottentemple.commands.ForgottenTempleCommand;
 import com.xytronix.forgottentemple.interaction.ReturnFromTempleInteraction;
 import com.xytronix.forgottentemple.interaction.TeleportToTempleInteraction;
@@ -56,11 +64,22 @@ import com.xytronix.forgottentemple.protection.TempleNpcInvulnerabilitySystem;
 import com.xytronix.forgottentemple.protection.TempleProtectionManager;
 import com.xytronix.forgottentemple.settings.TempleSettingsPage;
 import com.xytronix.forgottentemple.worldgen.ForgottenTempleWorldGenProvider;
-import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import org.bson.BsonBoolean;
 import org.bson.BsonDocument;
@@ -85,6 +104,7 @@ public final class ForgottenTempleMod extends JavaPlugin {
     private static final String CONFIG_FILE_NAME = "config.json";
     static final Gson GSON =
             new GsonBuilder().setPrettyPrinting().serializeNulls().create();
+    private static final JsonObject CONFIG_DEFAULTS = GSON.toJsonTree(new ModConfig()).getAsJsonObject();
 
     private static final String DEFAULT_WEATHER = "Forgotten_Temple";
     private static final String LEGACY_CUSTOM_WEATHER = "ForgottenTemple_Custom";
@@ -92,10 +112,10 @@ public final class ForgottenTempleMod extends JavaPlugin {
     private static final String FREEZE_TIME_DAY = "day";
     private static final String FREEZE_TIME_NIGHT = "night";
     static final String FREEZE_TIME_INSTANCE = "instance";
-    /** Vanilla Forgotten_Temple instance.bson: GameTime 08:00, IsGameTimePaused true (0.7.7 and 0.8.0-pre.7). */
     private static final java.time.LocalTime INSTANCE_TIME = java.time.LocalTime.of(8, 0);
 
     private Path configPath;
+    private byte[] startupConfig;
     private boolean debugMode = false;
     private boolean protectTempleNPCs = true;
     private boolean protectWildlife = true;
@@ -116,10 +136,18 @@ public final class ForgottenTempleMod extends JavaPlugin {
     private boolean godModeAtSpawn = true;
     private boolean freezeNPCs = false;
     private boolean worldClosed = false;
-    // Read per packet on netty threads by the phasing filter, written on command threads.
     private volatile boolean phasing = false;
     private boolean perPlayerMerchantStock = false;
-    private String forcedWeather = DEFAULT_WEATHER;
+    private enum WeatherAssets { READY, INCOMPLETE, STOPPED }
+
+    public record WeatherChoice(String name, boolean available, boolean implicit) {
+        private String effectiveName() {
+            return name == null || name.isEmpty() ? null : name;
+        }
+    }
+
+    private volatile WeatherChoice forcedWeather = new WeatherChoice(DEFAULT_WEATHER, false, true);
+    private WeatherAssets weatherAssets;
     private String freezeTime = FREEZE_TIME_INSTANCE;
     private String clockFreezeTime;
     private TempleLayout templeLayout = TempleLayout.DEFAULT;
@@ -151,6 +179,7 @@ public final class ForgottenTempleMod extends JavaPlugin {
         registerProtectionSystems();
 
         loadConfig();
+        getEventRegistry().register(LoadAssetEvent.PRIORITY_LOAD_LATE, LoadAssetEvent.class, this::onAssetsLoaded);
         getLogger().at(Level.INFO).log("Goblin Lab phasing is %s", phasing ? "on" : "off");
 
         getCommandRegistry().registerCommand(new ForgottenTempleCommand(this));
@@ -232,7 +261,7 @@ public final class ForgottenTempleMod extends JavaPlugin {
         TempleNpcProtection protection = npcProtection;
         World templeWorld = Universe.get().getWorld(TEMPLE_WORLD_NAME);
         if (protection != null && templeWorld != null) {
-            templeWorld.execute(() -> protection.applyAll(templeWorld));
+            submitIfRunning(templeWorld, () -> protection.applyAll(templeWorld));
         }
     }
 
@@ -248,7 +277,7 @@ public final class ForgottenTempleMod extends JavaPlugin {
 
         World templeWorld = Universe.get().getWorld(TEMPLE_WORLD_NAME);
         if (templeWorld != null) {
-            applyTempleWorldConfig(templeWorld);
+            applyTempleWorldConfig(templeWorld, true);
             getLogger().at(Level.INFO).log("Temple world config updated");
         }
         applyNpcProtection();
@@ -288,6 +317,9 @@ public final class ForgottenTempleMod extends JavaPlugin {
 
     @Override
     protected void start() {
+        if (weatherAssets == null) {
+            finishWeatherLoad(null);
+        }
         getLogger().at(Level.INFO).log("ForgottenTempleMod started");
     }
 
@@ -375,8 +407,9 @@ public final class ForgottenTempleMod extends JavaPlugin {
                                 .toString()));
             }
         }
-        if (forcedWeather != null && !forcedWeather.isEmpty()) {
-            options.put("ForcedWeather", new BsonString(forcedWeather));
+        WeatherChoice weather = forcedWeather;
+        if (weather.available() && weather.name() != null && !weather.name().isEmpty()) {
+            options.put("ForcedWeather", new BsonString(weather.name()));
         }
         return options;
     }
@@ -419,7 +452,7 @@ public final class ForgottenTempleMod extends JavaPlugin {
 
         if (isTempleWorld(world)) {
             clockFreezeTime = null;
-            applyTempleWorldConfig(world);
+            applyTempleWorldConfig(world, true);
             TempleLabState.warnIgnoredUniverseFlags(getLogger());
             if (hasGoblinLab(world)) {
                 TempleLabResync.runOnce(world, getLogger());
@@ -432,7 +465,6 @@ public final class ForgottenTempleMod extends JavaPlugin {
         if (!hasGoblinLab(templeWorld)) {
             return current == null ? TeleportToTempleInteraction.templeSpawn() : null;
         }
-        // Under phasing a player without their own power is not let behind the fence: land in front of it.
         Transform landing = current != null ? current : TempleRejoinGuard.fragmentPortal();
         Transform phased = com.xytronix.forgottentemple.phasing.Phasing.rejoinLanding(templeWorld, player, landing);
         return current == null || phased != landing ? phased : null;
@@ -477,8 +509,8 @@ public final class ForgottenTempleMod extends JavaPlugin {
         return TEMPLE_WORLD_NAME.equalsIgnoreCase(world.getName());
     }
 
-    private void applyTempleWorldConfig(World world) {
-        world.execute(() -> {
+    private void applyTempleWorldConfig(World world, boolean applyWeather) {
+        submitIfRunning(world, () -> {
             WorldConfig worldConfig = world.getWorldConfig();
             worldConfig.setDeleteOnUniverseStart(false);
             worldConfig.setDeleteOnRemove(false);
@@ -552,12 +584,8 @@ public final class ForgottenTempleMod extends JavaPlugin {
                 }
             }
 
-            if (forcedWeather != null && !forcedWeather.isEmpty()) {
-                worldConfig.setForcedWeather(forcedWeather);
-                getLogger().at(Level.INFO).log("Forced weather set to: %s", forcedWeather);
-            } else {
-                worldConfig.setForcedWeather(null);
-                getLogger().at(Level.INFO).log("Forced weather cleared (dynamic weather)");
+            if (applyWeather) {
+                applyWeather(world);
             }
 
             worldConfig.setPvpEnabled(!disablePvP);
@@ -569,6 +597,25 @@ public final class ForgottenTempleMod extends JavaPlugin {
 
             getLogger().at(Level.INFO).log("Applied temple world config to: %s", world.getName());
         });
+    }
+
+    private void applyWeather(World world) {
+        WeatherChoice choice = forcedWeather;
+        if (!choice.available()) {
+            return;
+        }
+        String weather = choice.effectiveName();
+        world.getWorldConfig().setForcedWeather(weather);
+        WeatherPlugin plugin = WeatherPlugin.get();
+        var type = plugin == null ? null : plugin.getWeatherResourceType();
+        if (type != null) {
+            world.getEntityStore().getStore().getResource(type).setForcedWeather(weather);
+        }
+        if (weather != null) {
+            getLogger().at(Level.INFO).log("Forced weather set to: %s", weather);
+        } else {
+            getLogger().at(Level.INFO).log("Forced weather cleared (dynamic weather)");
+        }
     }
 
     static java.time.Instant frozenClockTarget(java.time.Instant now, java.time.LocalTime time) {
@@ -603,40 +650,55 @@ public final class ForgottenTempleMod extends JavaPlugin {
         }
     }
 
-    private void loadConfig() {
+    private synchronized void loadConfig() {
+        configPath = null;
+        startupConfig = null;
         Path dataDirectory = getDataDirectory();
         try {
             Files.createDirectories(dataDirectory);
         } catch (IOException e) {
-            getLogger().at(Level.WARNING).log("Failed to create data directory: %s", e.getMessage());
+            getLogger().at(Level.WARNING).log("Failed to create data directory: %s", e);
             return;
         }
-        configPath = dataDirectory.resolve(CONFIG_FILE_NAME);
+        Path file = dataDirectory.resolve(CONFIG_FILE_NAME);
 
-        boolean needsSave = false;
         ModConfig config = new ModConfig();
-        if (Files.exists(configPath)) {
-            try (BufferedReader reader = Files.newBufferedReader(configPath)) {
-                JsonElement json = JsonParser.parseReader(reader);
-                if (json != null && json.isJsonObject()) {
-                    for (ConfigMigration.Note note : ConfigMigration.migrate(json.getAsJsonObject())) {
-                        getLogger()
-                                .at(note.warning() ? Level.WARNING : Level.INFO)
-                                .log("%s", note.message());
-                    }
-                }
-                ModConfig loaded = json == null || json.isJsonNull() ? null : GSON.fromJson(json, ModConfig.class);
-                if (loaded != null) {
-                    config = loaded;
-                } else {
-                    needsSave = true;
-                }
-            } catch (IOException | JsonParseException | IllegalStateException e) {
-                getLogger().at(Level.WARNING).log("Failed to load config: %s", e.getMessage());
-                needsSave = true;
+        boolean implicitWeather = true;
+        boolean writable = true;
+        byte[] original = null;
+        if (!Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) {
+            ParsedConfig parsed;
+            try {
+                original = Files.readAllBytes(file);
+                parsed = parseConfig(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(original)).toString());
+            } catch (IOException e) {
+                parsed = ParsedConfig.unreadable("cannot read config.json (" + e + ")");
             }
-        } else {
-            needsSave = true;
+            for (ConfigMigration.Note note : parsed.notes()) {
+                getLogger().at(note.warning() ? Level.WARNING : Level.INFO).log("%s", note.message());
+            }
+            config = parsed.config();
+            implicitWeather = parsed.implicitWeather();
+            String problem = parsed.problem();
+            if (problem != null) {
+                try {
+                    Path copy = keepUnreadableCopy(file);
+                    if (original == null) {
+                        writable = false;
+                        getLogger().at(Level.WARNING).log("No config data was read. Saving is disabled until /ft reload.");
+                    }
+                    getLogger()
+                            .at(Level.WARNING)
+                            .log("Config: %s. The old file is kept as %s", problem, copy.getFileName());
+                } catch (IOException e) {
+                    writable = false;
+                    getLogger()
+                            .at(Level.WARNING)
+                            .log(
+                                    "Config: %s. Could not keep a copy of config.json (%s). Saving is disabled until /ft reload.",
+                                    problem, e);
+                }
+            }
         }
 
         debugMode = config.debug;
@@ -660,7 +722,7 @@ public final class ForgottenTempleMod extends JavaPlugin {
         worldClosed = config.worldClosed;
         phasing = config.phasing;
         perPlayerMerchantStock = config.perPlayerMerchantStock;
-        forcedWeather = LEGACY_CUSTOM_WEATHER.equals(config.forcedWeather) ? DEFAULT_WEATHER : config.forcedWeather;
+        forcedWeather = checkedWeather(config.forcedWeather, implicitWeather || LEGACY_CUSTOM_WEATHER.equals(config.forcedWeather));
         freezeTime = config.freezeTime;
         TempleLayout configuredLayout = TempleLayout.fromConfig(config.templeLayout);
         if (configuredLayout == null) {
@@ -675,11 +737,261 @@ public final class ForgottenTempleMod extends JavaPlugin {
 
         updateProtectionManager();
 
+        if (writable) {
+            configPath = file;
+        }
+        if (weatherAssets == null) {
+            startupConfig = original;
+        } else if (weatherAssets == WeatherAssets.READY) {
+            saveConfig();
+        }
+    }
+
+    record ParsedConfig(
+            ModConfig config,
+            List<ConfigMigration.Note> notes,
+            String unreadable,
+            Map<String, String> wrongTypes,
+            List<String> quotedBooleans,
+            boolean implicitWeather) {
+        static ParsedConfig unreadable(String reason) {
+            return new ParsedConfig(new ModConfig(), List.of(), reason, Map.of(), List.of(), true);
+        }
+
+        String problem() {
+            if (unreadable != null) {
+                return unreadable + ". Every setting uses its default";
+            }
+            String converted = quotedBooleans.isEmpty()
+                    ? ""
+                    : "Converted quoted booleans to true or false for " + String.join(", ", quotedBooleans);
+            if (wrongTypes.isEmpty()) {
+                return converted.isEmpty() ? null : converted;
+            }
+            StringBuilder keys = new StringBuilder();
+            wrongTypes.forEach((key, reason) -> {
+                if (keys.length() > 0) {
+                    keys.append(", ");
+                }
+                keys.append(key).append(" (").append(reason).append(')');
+            });
+            return "wrong value type for " + keys + ". "
+                    + (wrongTypes.size() == 1 ? "That setting uses its default" : "Those settings use their defaults")
+                    + (converted.isEmpty() ? "" : ". " + converted);
+        }
+    }
+
+    static ParsedConfig parseConfig(String text) {
+        if (text.isBlank()) {
+            return ParsedConfig.unreadable("config.json is empty");
+        }
+        JsonElement json;
+        try {
+            json = JsonParser.parseString(text);
+        } catch (JsonParseException e) {
+            return ParsedConfig.unreadable("cannot read config.json (" + e.getMessage() + ")");
+        }
+        if (!json.isJsonObject()) {
+            return ParsedConfig.unreadable("config.json does not hold a JSON object of settings");
+        }
+        JsonObject object = json.getAsJsonObject();
+        List<ConfigMigration.Note> notes = ConfigMigration.migrate(object);
+        Map<String, String> wrongTypes = new LinkedHashMap<>();
+        List<String> quotedBooleans = new ArrayList<>();
+        for (var entry : CONFIG_DEFAULTS.entrySet()) {
+            String key = entry.getKey();
+            JsonElement value = object.get(key);
+            if (value == null || (value.isJsonNull() && (key.equals("ForcedWeather") || key.equals("FreezeTime")))) {
+                continue;
+            }
+            boolean expectsBoolean = entry.getValue().getAsJsonPrimitive().isBoolean();
+            if (value.isJsonPrimitive()) {
+                var scalar = value.getAsJsonPrimitive();
+                if (expectsBoolean ? scalar.isBoolean() : scalar.isString()) {
+                    continue;
+                }
+                if (expectsBoolean && scalar.isString()) {
+                    String quoted = scalar.getAsString();
+                    if (quoted.equalsIgnoreCase("true") || quoted.equalsIgnoreCase("false")) {
+                        object.addProperty(key, Boolean.parseBoolean(quoted));
+                        quotedBooleans.add(key);
+                        continue;
+                    }
+                }
+            }
+            object.remove(key);
+            wrongTypes.put(key, expectsBoolean ? "expected a boolean" : "expected a string");
+        }
+        return new ParsedConfig(
+                GSON.fromJson(object, ModConfig.class), notes, null, wrongTypes, quotedBooleans, !object.has("ForcedWeather"));
+    }
+
+    static Path keepUnreadableCopy(Path file) throws IOException {
+        long stamp = System.currentTimeMillis();
+        while (true) {
+            Path copy = file.resolveSibling(file.getFileName() + ".unreadable-" + stamp);
+            try {
+                return Files.copy(file, copy);
+            } catch (FileAlreadyExistsException taken) {
+                stamp++;
+            }
+        }
+    }
+
+    public static String knownWeather(String name) {
+        var store = Weather.getAssetStore();
+        Weather weather = store == null ? null : store.getAssetMap().getAsset(name);
+        return weather == null ? null : weather.getId();
+    }
+
+    private WeatherChoice checkedWeather(String weather, boolean implicit) {
+        if (implicit) {
+            weather = DEFAULT_WEATHER;
+        }
+        if (weatherAssets == null || weatherAssets == WeatherAssets.STOPPED) {
+            return new WeatherChoice(weather, false, implicit);
+        }
+        if (weather == null || weather.isEmpty() || knownWeather(weather) != null) {
+            return new WeatherChoice(weather, true, implicit);
+        }
+        if (implicit) {
+            return new WeatherChoice(null, true, true);
+        }
+        if (weatherAssets == WeatherAssets.INCOMPLETE || knownWeather(DEFAULT_WEATHER) == null) {
+            return new WeatherChoice(weather, false, false);
+        }
+        getLogger()
+                .at(Level.WARNING)
+                .log("Unknown ForcedWeather '%s'. It is not a Hytale weather. Using %s.", weather, DEFAULT_WEATHER);
+        return new WeatherChoice(DEFAULT_WEATHER, true, true);
+    }
+
+    private void onAssetsLoaded(LoadAssetEvent event) {
+        finishWeatherLoad(event);
+    }
+
+    private synchronized void finishWeatherLoad(LoadAssetEvent event) {
+        var options = Options.getOptionSet();
+        if ((event != null && event.isShouldShutdown())
+                || HytaleServer.get().isShuttingDown()
+                || options.has(Options.SHUTDOWN_AFTER_VALIDATE)
+                || options.has(Options.GENERATE_ASSET_SCHEMA)
+                || options.has(Options.GENERATE_CONFIG_SCHEMA)) {
+            weatherAssets = WeatherAssets.STOPPED;
+            startupConfig = null;
+            return;
+        }
+        boolean incomplete = (event != null && !event.getReasons().isEmpty()) || knownWeather(DEFAULT_WEATHER) == null;
+        weatherAssets = incomplete ? WeatherAssets.INCOMPLETE : WeatherAssets.READY;
+        WeatherChoice pending = forcedWeather;
+        forcedWeather = checkedWeather(pending.name(), pending.implicit());
+        if (configPath != null && !startupConfigUnchanged()) {
+            configPath = null;
+            getLogger().at(Level.WARNING).log("Config changed during startup. Keeping the file. Saving is disabled until /ft reload.");
+        }
+        startupConfig = null;
+        if (incomplete) {
+            getLogger().at(Level.WARNING).log(
+                    "Weather assets may be incomplete. Skipped repairs for ForcedWeather '%s'. Config and temple files were left unchanged. "
+                            + "Config normalization is deferred. A temple with invalid saved weather may stay offline. "
+                            + "Restore the missing pack or make a backup and correct the world weather offline, then restart.",
+                    pending.name());
+            return;
+        }
         saveConfig();
+        if (event != null) {
+            repairTempleWeather();
+        }
+    }
+
+    private boolean startupConfigUnchanged() {
+        if (startupConfig == null) {
+            return Files.notExists(configPath, LinkOption.NOFOLLOW_LINKS);
+        }
+        try {
+            return Arrays.equals(startupConfig, Files.readAllBytes(configPath));
+        } catch (IOException e) {
+            getLogger().at(Level.WARNING).log("Cannot recheck config.json: %s", e);
+            return false;
+        }
+    }
+
+    private void repairTempleWeather() {
+        Universe universe = Universe.get();
+        Path worlds = universe.getPath().resolve("worlds");
+        if (universe.getWorld(TEMPLE_WORLD_NAME) != null || !Files.isDirectory(worlds, LinkOption.NOFOLLOW_LINKS)) {
+            return;
+        }
+        try (var paths = Files.newDirectoryStream(worlds, p -> TEMPLE_WORLD_NAME.equalsIgnoreCase(p.getFileName().toString()))) {
+            var matches = paths.iterator();
+            if (!matches.hasNext()) {
+                return;
+            }
+            Path world = matches.next();
+            if (matches.hasNext() || !Files.isDirectory(world, LinkOption.NOFOLLOW_LINKS)) {
+                return;
+            }
+            Path file = world.resolve("config.json");
+            boolean missing = Files.notExists(file, LinkOption.NOFOLLOW_LINKS)
+                    && Files.notExists(world.resolve("config.bson"), LinkOption.NOFOLLOW_LINKS);
+            if (missing || (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && Files.size(file) == 0)) {
+                file = world.resolve("config.json.bak");
+            }
+            repairSavedWeather(file);
+        } catch (IOException e) {
+            getLogger().at(Level.WARNING).log("Cannot find the temple world in %s: %s", worlds, e);
+        }
+    }
+
+    private void repairSavedWeather(Path file) {
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            return;
+        }
+        try {
+            BsonDocument document = BsonUtil.readDocumentNow(file);
+            if (document == null || !document.isString("ForcedWeather")) {
+                return;
+            }
+            String saved = document.getString("ForcedWeather").getValue();
+            if (knownWeather(saved) != null) {
+                return;
+            }
+            if (!TempleWorldTemplate.isTempleSave(file.getParent(), document)) {
+                return;
+            }
+            String weather = forcedWeather.effectiveName();
+            if (weather != null) {
+                document.put("ForcedWeather", new BsonString(weather));
+            } else {
+                document.remove("ForcedWeather");
+            }
+            Path tmp = Files.createTempFile(file.getParent(), "config", ".tmp");
+            try {
+                Files.writeString(tmp, document.toJson(BsonUtil.SETTINGS));
+                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(tmp);
+            }
+            getLogger()
+                    .at(Level.WARNING)
+                    .log(
+                            "Temple world config %s had the unknown ForcedWeather '%s', which stops the temple world from loading. Replaced it with %s.",
+                            file, saved, weather != null ? weather : "dynamic weather");
+        } catch (IOException | RuntimeException failure) {
+            getLogger()
+                    .at(Level.WARNING)
+                    .withCause(failure)
+                    .log("Cannot check the forced weather in temple world config %s", file);
+        }
     }
 
     private void saveConfig() {
-        if (configPath == null) {
+        writeConfig();
+        TempleSettingsPage.refreshAll();
+    }
+
+    private synchronized void writeConfig() {
+        if (configPath == null || weatherAssets == null || weatherAssets == WeatherAssets.STOPPED) {
             return;
         }
         ModConfig config = new ModConfig();
@@ -704,7 +1016,7 @@ public final class ForgottenTempleMod extends JavaPlugin {
         config.worldClosed = worldClosed;
         config.phasing = phasing;
         config.perPlayerMerchantStock = perPlayerMerchantStock;
-        config.forcedWeather = forcedWeather;
+        config.forcedWeather = forcedWeather.name();
         config.freezeTime = freezeTime;
         config.templeLayout = templeLayout.configName();
         try (BufferedWriter writer = Files.newBufferedWriter(configPath)) {
@@ -712,7 +1024,6 @@ public final class ForgottenTempleMod extends JavaPlugin {
         } catch (IOException e) {
             getLogger().at(Level.WARNING).log("Failed to save config: %s", e.getMessage());
         }
-        TempleSettingsPage.refreshAll();
     }
 
     public String getTempleLayout() {
@@ -797,7 +1108,48 @@ public final class ForgottenTempleMod extends JavaPlugin {
     }
 
     public String getForcedWeather() {
+        return forcedWeather.name();
+    }
+
+    public WeatherChoice weatherChoice() {
         return forcedWeather;
+    }
+
+    public static boolean submitIfRunning(World world, Runnable task) {
+        try {
+            world.execute(task);
+            return true;
+        } catch (SkipSentryException stopped) {
+            if (!(stopped.getCause() instanceof IllegalThreadStateException)) {
+                throw stopped;
+            }
+            return false;
+        }
+    }
+
+    public void requestWeatherNotice(WeatherChoice choice, World viewer, Consumer<String> reply) {
+        World temple = Universe.get().getWorld(TEMPLE_WORLD_NAME);
+        Consumer<String> deliver = setting -> {
+            if (choice == forcedWeather && temple == Universe.get().getWorld(TEMPLE_WORLD_NAME)) {
+                reply.accept("Stored weather '" + choice.name() + "' is unavailable. World setting: " + setting);
+            }
+        };
+        if (temple == null) {
+            submitIfRunning(viewer, () -> deliver.accept("temple not loaded"));
+            return;
+        }
+        boolean queued = submitIfRunning(temple, () -> {
+            String active = temple.getWorldConfig().getForcedWeather();
+            String setting = active == null || active.isEmpty() ? "dynamic" : active;
+            if (temple == viewer) {
+                deliver.accept(setting);
+            } else {
+                submitIfRunning(viewer, () -> deliver.accept(setting));
+            }
+        });
+        if (!queued && viewer != temple) {
+            submitIfRunning(viewer, () -> deliver.accept("temple stopping"));
+        }
     }
 
     public String getFreezeTime() {
@@ -936,14 +1288,30 @@ public final class ForgottenTempleMod extends JavaPlugin {
         }
     }
 
-    public void setForcedWeather(String weather) {
-        String normalized = (weather == null || weather.trim().isEmpty()) ? "" : weather.trim();
-        if (!normalized.equals(this.forcedWeather == null ? "" : this.forcedWeather)) {
-            this.forcedWeather = normalized.isEmpty() ? null : normalized;
-            applyToTempleWorld();
-            saveConfig();
-            getLogger().at(Level.INFO).log("Forced weather set to: %s", forcedWeather);
+    public synchronized boolean setForcedWeather(String weather) {
+        String normalized = weather == null || weather.trim().isEmpty() ? null : weather.trim();
+        if (normalized != null && knownWeather(normalized) == null) {
+            return false;
         }
+        boolean changed = !Objects.equals(normalized, forcedWeather.effectiveName());
+        boolean restored = !forcedWeather.available();
+        if (changed || restored) {
+            forcedWeather = new WeatherChoice(normalized, true, false);
+        }
+        World world = Universe.get().getWorld(TEMPLE_WORLD_NAME);
+        if (world != null) {
+            submitIfRunning(world, () -> {
+                applyWeather(world);
+                world.getWorldConfig().markChanged();
+            });
+        }
+        if (changed) {
+            saveConfig();
+            getLogger().at(Level.INFO).log("Forced weather set to: %s", normalized);
+        } else if (restored) {
+            TempleSettingsPage.refreshAll();
+        }
+        return true;
     }
 
     public void setFreezeTime(String time) {
@@ -952,8 +1320,8 @@ public final class ForgottenTempleMod extends JavaPlugin {
         this.freezeTime = normalized.isEmpty() ? null : normalized;
         World templeWorld = Universe.get().getWorld(TEMPLE_WORLD_NAME);
         if (templeWorld != null) {
-            templeWorld.execute(() -> clockFreezeTime = null);
-            applyTempleWorldConfig(templeWorld);
+            submitIfRunning(templeWorld, () -> clockFreezeTime = null);
+            applyTempleWorldConfig(templeWorld, false);
         }
         if (changed) {
             saveConfig();
@@ -1027,7 +1395,7 @@ public final class ForgottenTempleMod extends JavaPlugin {
     private void applyToTempleWorld() {
         World templeWorld = Universe.get().getWorld(TEMPLE_WORLD_NAME);
         if (templeWorld != null) {
-            applyTempleWorldConfig(templeWorld);
+            applyTempleWorldConfig(templeWorld, false);
         }
     }
 

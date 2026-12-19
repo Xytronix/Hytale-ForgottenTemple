@@ -8,17 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Converts config.json files from 1.1.1 and earlier to the grouped options of 1.1.2, in place, before Gson reads the
- * file. The caller saves the config afterwards, so the file then holds only the new keys.
- *
- * <ul>
- *   <li>Merged keys: when every old key present has the same value, the new key gets it; when they differ, the new
- *       key gets its default and a warning names the old keys and values. When the new key is already present, it
- *       wins and the old keys are only removed.
- *   <li>Dropped keys are removed with one info line each.
- * </ul>
- */
 final class ConfigMigration {
 
     static final String STATIONS = "ProtectStations";
@@ -26,7 +15,6 @@ final class ConfigMigration {
     static final String BREAK_PORTALS = "AllowBreakPortals";
     static final String TEMPLE_NPCS = "ProtectTempleNPCs";
 
-    /** 1.0.x name of ProtectMerchant (renamed in 1.1.1). */
     static final String LEGACY_MERCHANT_KEY = "ProtectKlopMerchant";
 
     private record Merge(String newKey, boolean defaultValue, List<String> oldKeys) {}
@@ -49,11 +37,10 @@ final class ConfigMigration {
 
     private ConfigMigration() {}
 
-    /** Rewrites {@code json} to the 1.1.2 keys; returns one note per change, empty when nothing changed. */
     static List<Note> migrate(JsonObject json) {
         List<Note> notes = new ArrayList<>();
         if (json.has(LEGACY_MERCHANT_KEY) && json.has("ProtectMerchant")) {
-            json.remove(LEGACY_MERCHANT_KEY); // 1.1.1 rule: ProtectMerchant wins over its old name
+            json.remove(LEGACY_MERCHANT_KEY);
         }
         for (Merge merge : MERGES) {
             Map<String, JsonElement> old = new LinkedHashMap<>();
@@ -97,7 +84,6 @@ final class ConfigMigration {
         return notes;
     }
 
-    /** The shared boolean value, or null when the values differ or one is not a boolean. */
     private static Boolean agreedValue(Iterable<JsonElement> values) {
         Boolean shared = null;
         for (JsonElement value : values) {

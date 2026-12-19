@@ -13,8 +13,6 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class LabStationsTest {
-    // Chapter1 lab box: the trigger volumes span x 4964..4984, y 161..168, z 5033..5055; the entrance teleporter is
-    // outside the lab at 5085,169,4994.
     private static boolean inLab(PhaseCell c) {
         return c.x() >= 4960 && c.x() <= 4990 && c.y() >= 158 && c.y() <= 175 && c.z() >= 5030 && c.z() <= 5058;
     }
@@ -31,7 +29,6 @@ class LabStationsTest {
         long tele = cells.stream()
                 .filter(c -> c.key().equals(LabStations.TELEPORTER))
                 .count();
-        // 93 trigger-volume cells + 27 generator footprint + 9 fence cells; 2 pads x 9 teleporter cells.
         assertEquals(93 + 27 + 9, power);
         assertEquals(18, tele);
         assertEquals(cells.size(), power + tele);
@@ -72,7 +69,6 @@ class LabStationsTest {
         assertEquals("Off", pipe.below().state());
         assertNull(pipe.reached().state());
         assertTrue(byPos.get("4975,163,5036").reached().isEmpty());
-        // fence fillers as measured in the world (ST1 dumpbox): 4974,163 = 31, 4974,164 = 1055, 4976,165 = 2049
         assertEquals(0, byPos.get("4975,163,5036").below().filler());
         assertEquals(31, byPos.get("4974,163,5036").below().filler());
         assertEquals(1055, byPos.get("4974,164,5036").below().filler());
@@ -103,14 +99,12 @@ class LabStationsTest {
         assertEquals(Boolean.TRUE, StationGateSystem.padMarker(true, true, false));
         assertNull(StationGateSystem.padMarker(true, true, true));
         assertEquals(Boolean.FALSE, StationGateSystem.padMarker(true, false, true));
-        // phasing off: the marker goes at once, also for a player still standing near a pad (vanilla pads work again)
         assertEquals(Boolean.FALSE, StationGateSystem.padMarker(false, true, true));
         assertNull(StationGateSystem.padMarker(false, true, false));
     }
 
     @Test
     void strandedRejoinWithoutPowerLandsInFrontOfTheFence() {
-        // TempleRejoinGuard.fragmentPortal(): 4975.5,161.5,5054.5, behind the fence
         assertTrue(FenceGate.landInFront(true, 4975.5, 161.5, 5054.5, 0));
         assertFalse(FenceGate.landInFront(true, 4975.5, 161.5, 5054.5, 1));
         assertFalse(FenceGate.landInFront(false, 4975.5, 161.5, 5054.5, 0));

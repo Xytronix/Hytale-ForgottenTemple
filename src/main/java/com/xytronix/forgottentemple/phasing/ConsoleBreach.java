@@ -9,7 +9,6 @@ import com.hypixel.hytale.builtin.portals.ui.PortalSummonPrompt;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.event.EventPriority;
 import com.hypixel.hytale.logger.HytaleLogger;
-import com.hypixel.hytale.protocol.packets.interface_.PortalSummonPageResult;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.asset.type.gameplay.GameplayConfig;
 import com.hypixel.hytale.server.core.asset.type.item.config.PortalKey;
@@ -18,8 +17,6 @@ import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerReadyEvent;
 import com.hypixel.hytale.server.core.inventory.InventoryComponent;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
-import com.hypixel.hytale.server.core.io.adapter.PacketAdapters;
-import com.hypixel.hytale.server.core.io.adapter.PacketFilter;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
@@ -41,26 +38,9 @@ import java.util.logging.Level;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/**
- * Per-player lab console and per-player breach time while phasing is active.
- *
- * <p>Console: the asset puts {@link PhasedUpgradeInteraction} in front of the vanilla chain, so a Use upgrades
- * {@code goblin_breach_duration} for the acting player only (cost and power from the block's AugmentBlock config);
- * the world console and the universe flag stay as they are ({@code TempleLabConsoleSystem} stops raising the flag
- * while phasing is active). The player sees their own console state through {@link #cells()}.
- *
- * <p>Breach time, without a Mixin: vanilla configures every portal world once with
- * {@code TimeLimitSeconds + extra(universe flag)} ({@code PortalWorldUtils.configurePortalWorld}, identical 0.7.7 and
- * pre.7). When the first player is added to a portal world whose type upgrades on {@code goblin_breach_duration}, FT
- * adds the opener's bonus ({@code PortalUpgrades} of the type's gameplay config for the opener's console level) minus
- * the extra the universe flag already gave, through the public {@link PortalWorld#setRemainingSeconds}. Opener: a
- * gateway breach (portal device summon) = the player who confirmed the summon page; a world-event portal or any other
- * instance spawn = the first player added to the world. Everybody in a breach shares its one timer.
- */
 public final class ConsoleBreach {
     static final String KEY = "goblin_breach_duration";
     static final String BREACH_PORTAL_TYPE = "Goblin_Breach";
-    /** Chapter1 lab console (FT temple layout). */
     static final int CONSOLE_X = 4982;
 
     static final int CONSOLE_Y = 162;
@@ -69,14 +49,11 @@ public final class ConsoleBreach {
 
     private static final HytaleLogger LOGGER = HytaleLogger.forEnclosingClass();
     private static final BreachTime.Summons SUMMONS = new BreachTime.Summons();
-    /** Portal world UUID -> the player who summoned it (gateway path), until its first player is added. */
     private static final Map<UUID, UUID> SUMMONERS = new ConcurrentHashMap<>();
-    /** Portal worlds FT already handled (bonus added or decided none); a marker file keeps it across restarts. */
     private static final Set<UUID> HANDLED = ConcurrentHashMap.newKeySet();
-    /** Marker file in a portal world's folder: the opener bonus was applied there (F15). */
     static final String MARKER = "forgottentemple-breach-bonus.txt";
 
-    private static volatile PacketFilter summonWatcher;
+    private static volatile Runnable summonWatcher;
 
     private ConsoleBreach() {}
 
@@ -87,14 +64,7 @@ public final class ConsoleBreach {
             }
         });
         try {
-            // PortalPagePacketHandler routes PortalSummonPageResult to PortalSummonPrompt.confirm ->
-            // PortalDeviceSummonPage.summon (0.7.7 and pre.7 identical); the watcher sees the packet first.
-            summonWatcher =
-                    PacketAdapters.registerInbound((PlayerRef player, com.hypixel.hytale.protocol.Packet packet) -> {
-                        if (packet instanceof PortalSummonPageResult result && result.summon) {
-                            onSummonConfirmed(player);
-                        }
-                    });
+            summonWatcher = SummonWatch.register(ConsoleBreach::onSummonConfirmed);
             plugin.getEventRegistry()
                     .registerGlobal(EventPriority.LAST, StartWorldEvent.class, e -> onWorldStart(e.getWorld()));
             plugin.getEventRegistry()
@@ -114,33 +84,21 @@ public final class ConsoleBreach {
         }
     }
 
-    /** Phasing is on and the temple world (with its lab) is loaded. */
     static boolean breachPhasingActive() {
         return Phasing.isEnabled() && Phasing.isActive(Universe.get().getWorld(TempleLabState.TEMPLE_WORLD_NAME));
     }
 
-    /** Called from {@link Phasing#shutdown()}: removes the inbound summon watcher (F21). */
     static void shutdown() {
-        PacketFilter watcher = summonWatcher;
+        Runnable watcher = summonWatcher;
         summonWatcher = null;
         if (watcher != null) {
             try {
-                PacketAdapters.deregisterInbound(watcher);
+                watcher.run();
             } catch (IllegalArgumentException | LinkageError ignored) {
-                // already gone
             }
         }
     }
 
-    /**
-     * Queues the summoner only when vanilla accepted the summon (F7). The watcher runs before the packet's handler
-     * ({@code IWorldPacketHandler.registerHandler} then queues {@code PortalPrompt.answer} on the world thread, b258/b297
-     * :74-91), so the first task below runs before vanilla's answer and the second one right after it (same task
-     * queue). Vanilla accepted when the player's {@code PortalSummonPrompt} was there before and is gone after (a
-     * wrong prompt id keeps it, {@code PortalPrompt.answer} :59-64) and the held portal key went down by the summon's
-     * one key ({@code PortalDeviceSummonPage.summon} -> {@code decrementItemInHand}); every rejection in
-     * {@code answer}/{@code confirm}/{@code computeState} returns before that.
-     */
     private static void onSummonConfirmed(@Nonnull PlayerRef player) {
         if (!breachPhasingActive()) {
             return;
@@ -167,7 +125,6 @@ public final class ConsoleBreach {
         });
     }
 
-    /** Quantity of the held item when it is a portal key, else 0. */
     private static int heldPortalKeys(@Nonnull Ref<EntityStore> ref) {
         ItemStack held = InventoryComponent.getItemInHand(ref.getStore(), ref);
         return held == null
@@ -195,12 +152,6 @@ public final class ConsoleBreach {
         }
     }
 
-    /**
-     * A summoned portal world: {@code PortalDeviceSummonPage.summon} spawns it with {@code setDeleteOnUniverseStart(true)}
-     * and the summoning world as return point (b258/b297 :222-227 + {@code InstancesPlugin.spawnInstance}); an
-     * instance spawned by a world-event portal ({@code TeleportInstance}) keeps the asset's setting (false for
-     * {@code Portals/Portals_Goblins}). Only summoned worlds take a queued summoner.
-     */
     private static void onWorldStart(@Nonnull World world) {
         if (!breachPhasingActive() || !world.getWorldConfig().isDeleteOnUniverseStart()) {
             return;
@@ -220,13 +171,6 @@ public final class ConsoleBreach {
         }
     }
 
-    /**
-     * The bonus goes on when the first player is ready in the portal world ({@code PlayerReadyEvent}, world thread):
-     * that is where pre.7 starts the portal timer ({@code PortalsPlugin.startPortalTimer} b297 :101/:206-218,
-     * {@code PortalRemovalCondition.startTimer} :68-75), so the opener keeps their loading time; on 0.7.7 the timer
-     * starts on the first removal tick with a player ({@code TimeoutCondition.shouldRemoveWorld} :50-52) and FT adds to
-     * whatever remains. A marker file in the world folder keeps the mark across restarts (F15).
-     */
     private static void onReady(@Nonnull PlayerReadyEvent event) {
         World world = event.getPlayer().getWorld();
         if (world == null
@@ -298,13 +242,11 @@ public final class ConsoleBreach {
         return gameplay == null ? null : gameplay.getPluginConfig().get(PortalUpgradesConfig.class);
     }
 
-    /** The portal type's time upgrades follow the phased console key ({@code PortalsGoblins.json PortalUpgrades}). */
     static boolean isPhasedBreach(@Nullable PortalType type) {
         PortalUpgradesConfig upgrades = upgrades(type);
         return upgrades != null && KEY.equals(upgrades.getUpgradeFlagKey());
     }
 
-    /** Extra seconds of a console level for this portal type, read from the asset like vanilla does. */
     static int extraSeconds(@Nullable PortalType type, int level) {
         PortalUpgradesConfig upgrades = upgrades(type);
         PortalUpgradesConfig.PortalUpgrade upgrade = upgrades == null ? null : upgrades.getUpgrade(level);

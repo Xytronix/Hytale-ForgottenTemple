@@ -28,8 +28,6 @@ public final class TempleLabConsoleSystem extends DelayedSystem<ChunkStore> impl
             return;
         }
         World world = store.getExternalData().getWorld();
-        // With phasing active the console level is per player (ConsoleBreach adds it per breach opener); the universe
-        // flag stays where it is. With phasing off this is 1.1.1: the world console raises the universe flag.
         if (!TempleLabState.isTempleWorld(world) || Phasing.isActive(world)) {
             return;
         }

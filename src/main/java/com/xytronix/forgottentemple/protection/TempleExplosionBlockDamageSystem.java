@@ -44,7 +44,7 @@ public class TempleExplosionBlockDamageSystem extends WorldEventSystem<EntitySto
         int z = targetBlock.z();
         if (protectionManager.shouldDenyBlockBreak(world, x, y, z, event.getBlockType())) {
             if (debugSupplier.get()) {
-                LOGGER.log(Level.INFO, "[ExplosionDamage] DENIED at ({0},{1},{2})", new Object[] {x, y, z});
+                LOGGER.log(Level.INFO, "[ExplosionDamage] DENIED at (%s,%s,%s)", new Object[] {x, y, z});
             }
             event.setCancelled(true);
         }

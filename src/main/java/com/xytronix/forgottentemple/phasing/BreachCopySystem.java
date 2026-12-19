@@ -25,18 +25,8 @@ import java.util.logging.Level;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/**
- * Per-player breach copies across restarts (review 2 N4). A copy is a persistent world event, so Hytale saves it in
- * {@code WorldEventStorage} and, on load, {@code WorldEventInitSystem} rebuilds its stage tree from the asset and
- * resumes it at the saved stage (release/pre identical). That rebuild knows nothing of the copy's owner, so this system
- * runs right after it: on LOAD it gives every FT player location in the rebuilt tree the owner saved for the event; on
- * REMOVE (the event ended or was stopped) it forgets the owner. Without a saved owner (record lost) the location keeps
- * the vanilla rule of the first breach (owner of the global first breach, else a powered player), so the copy still
- * places and ends, and rolls back what it pasted.
- */
 final class BreachCopySystem extends RefSystem<EntityStore> {
     private static final HytaleLogger LOGGER = HytaleLogger.forEnclosingClass();
-    /** {@code LocationCondition.location} (protected, same name and type on 0.7.7 and 0.8.0-pre). */
     @Nullable
     private static final Field LOCATION = locationField();
 
@@ -98,7 +88,6 @@ final class BreachCopySystem extends RefSystem<EntityStore> {
         }
     }
 
-    /** Gives every FT owner-mode location in the event's stage tree its owner; returns how many. */
     static int bindOwner(@Nonnull WorldEvent event, @Nonnull UUID owner) {
         Field field = LOCATION;
         if (field == null) {

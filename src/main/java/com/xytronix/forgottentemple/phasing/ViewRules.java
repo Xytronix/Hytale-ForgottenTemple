@@ -11,20 +11,13 @@ import java.util.function.ToIntFunction;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/**
- * The phased cells resolved to block ids and grouped per 32x32x32 section, plus the pure view decision (which look a
- * player sees at a position, see {@link PhaseCell}). No server types: built from the cells and an id resolver.
- */
 final class ViewRules {
-    /** Resolves a block key + state to its block id, or a negative value when the asset is missing. */
     interface Resolver {
         int id(@Nonnull String block, @Nullable String state);
     }
 
-    /** A resolved look: block id plus filler/rotation ({@code -1} keeps the world's value). */
     record Resolved(int block, int filler, int rotation) {}
 
-    /** One phased position: its cells (ascending minLevel) and every block id that counts as one of its looks. */
     static final class Position {
         final int index;
         final int[] knownIds;
@@ -46,7 +39,6 @@ final class ViewRules {
             return Arrays.binarySearch(knownIds, blockId) >= 0;
         }
 
-        /** The look for the given per-key satisfied-threshold counts (see {@link Section#signature}). */
         @Nonnull
         Resolved look(@Nonnull int[] levels) {
             for (int c = minLevel.length - 1; c >= 0; c--) {
@@ -58,13 +50,11 @@ final class ViewRules {
         }
     }
 
-    /** The phased positions of one section and the keys/thresholds that decide them. */
     static final class Section {
         final int sx;
         final int sy;
         final int sz;
         final String[] keys;
-        /** Per key: ascending distinct minLevels used in this section. */
         final int[][] thresholds;
 
         final Position[] positions;
@@ -89,10 +79,6 @@ final class ViewRules {
             return i < 0 ? null : positions[i];
         }
 
-        /**
-         * The player's view signature for this section: per key the number of satisfied thresholds, mixed radix.
-         * Two players with the same signature see the same section.
-         */
         long signature(@Nonnull ToIntFunction<String> level) {
             long sig = 0;
             for (int k = 0; k < keys.length; k++) {
@@ -107,7 +93,6 @@ final class ViewRules {
             return sig;
         }
 
-        /** Per key the lowest level that yields the signature (input for {@link Position#look}). */
         @Nonnull
         int[] levelsOf(long signature) {
             int[] levels = new int[keys.length];
@@ -120,10 +105,6 @@ final class ViewRules {
             return levels;
         }
 
-        /**
-         * Applies the view of {@code signature} to decoded section arrays; swaps only positions whose world block is
-         * one of their known looks. Returns whether anything changed.
-         */
         boolean apply(long signature, @Nonnull int[] blocks, @Nonnull int[] fillers, @Nonnull int[] rotations) {
             int[] levels = levelsOf(signature);
             boolean changed = false;
@@ -154,7 +135,6 @@ final class ViewRules {
     private final int maxSy;
     private final int minSz;
     private final int maxSz;
-    /** Every cell resolved. */
     final boolean complete;
 
     final int cellCount;
@@ -185,7 +165,6 @@ final class ViewRules {
         return ((long) (sx & 0x1FFFFF) << 42) | ((long) (sy & 0x1FFFFF) << 21) | (sz & 0x1FFFFF);
     }
 
-    /** The section's rules, {@code null} for a section without phased cells (bounding box first, no allocation). */
     @Nullable
     Section section(int sx, int sy, int sz) {
         if (sx < minSx || sx > maxSx || sy < minSy || sy > maxSy || sz < minSz || sz > maxSz) {
@@ -199,12 +178,10 @@ final class ViewRules {
         return list;
     }
 
-    /** Resolves and groups {@code cells}; cells with a missing block id are left out ({@link #complete} false). */
     @Nonnull
     static ViewRules build(@Nonnull List<PhaseCell> cells, @Nonnull Resolver resolver) {
         boolean complete = true;
         int used = 0;
-        // section key -> block index -> cells at that position
         Map<Long, Map<Integer, List<PhaseCell>>> bySection = new LinkedHashMap<>();
         Map<PhaseCell, Resolved[]> resolved = new HashMap<>();
         for (PhaseCell cell : cells) {

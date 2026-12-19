@@ -32,23 +32,6 @@ import java.util.logging.Level;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/**
- * Per-player recipe sets A/B/C and bench tier (crafting gate).
- *
- * <p>The recipe-set blocks run {@link PhasedUpgradeInteraction} in front of their vanilla Use chain (assets), so a
- * player repairs a set for themselves only. Vanilla validates a craft against the tags the WORLD grants around the
- * bench ({@code CraftingManager.benchHasRequiredAugmentTags}, release :1169-1191, pre :1248-1258), so while phasing is
- * active {@link CraftWorldUnlock} keeps the world's generator and recipe sets granting their tags (levels only, no
- * block state, no volumes) and this gate cancels {@link CraftRecipeEvent.Pre} (fired by both {@code craftItem} and
- * {@code queueCraft}, release :235-239 / :329-333, pre :242-246 / :336-340) for a player whose OWN levels lack a
- * phased tag the recipe needs, or whose own bench tier is below the recipe's tier.
- *
- * <p>Bench tier: the Goblin bench ({@code GoblinLab_Tinkering_Bench}, ProgressionKey {@code goblin_lab_bench}, offset 1,
- * no augment levels) declares ONE tier ({@code Bench.TierLevels: [{}]}) on 0.7.7 and pre.7 and no Goblin recipe sets a
- * {@code RequiredTierLevel}, so there is no tier upgrade and no per-player tier work. The gate still reads a player's
- * tier from their {@code goblin_lab_bench} entry (vanilla encoding, {@link CraftRules#playerTier}) for a future bench
- * with more tiers; the bench window always shows the shared tier.
- */
 public final class CraftGate {
     static final String BENCH_KEY = "goblin_lab_bench";
     private static final HytaleLogger LOGGER = HytaleLogger.forEnclosingClass();
@@ -64,15 +47,10 @@ public final class CraftGate {
         Phasing.store().addListener(CraftGate::cancelQueueAfterReset);
     }
 
-    /**
-     * Whether the temple world may still hold lab levels FT raised for crafting and has not confirmed as restored; the
-     * 1.1.1 lab resync must not read world levels then.
-     */
     public static boolean worldUnlockPending(@Nonnull World world) {
         return CraftWorldUnlock.pending(world);
     }
 
-    /** The setting changed: unlock or restore the loaded lab blocks now instead of on the next 1 s pass. */
     public static void onEnabledChanged() {
         World world = Universe.get().getWorld(TempleLabState.TEMPLE_WORLD_NAME);
         if (world != null) {
@@ -80,10 +58,6 @@ public final class CraftGate {
         }
     }
 
-    /**
-     * A reset player's queued crafts were accepted against progress they no longer have: cancel them (vanilla
-     * {@code cancelAllCrafting} refunds the current job's inputs) instead of letting them finish.
-     */
     private static void cancelQueueAfterReset(@Nonnull UUID uuid) {
         if (disabled || Phasing.store().hasAny(uuid)) {
             return;
@@ -118,11 +92,6 @@ public final class CraftGate {
         });
     }
 
-    /**
-     * Recipe-set blocks (On per player) with their filler cells (Chapter1 survey, probe CR6 on 0.7.7: A at 4966,162,5042
-     * fills 5043 and y 163; B 5038 and C 5040 fill y 163; filler/rotation kept from the world) and the glowing pipe each
-     * set's volume lights.
-     */
     @Nonnull
     static List<PhaseCell> cells() {
         List<PhaseCell> out = new ArrayList<>();
@@ -141,7 +110,6 @@ public final class CraftGate {
                         4966, y, cz, key, 1, PhaseCell.Look.of(block, null), PhaseCell.Look.of(block, "On")));
             }
         }
-        // TriggerVolumeData GoblinLabRecipe<X> volume "pipe2": PlaceBlock Metal_Goblin_Iron_Pipe_Glowy at 4966,164,z.
         out.add(new PhaseCell(
                 4966,
                 164,
@@ -152,7 +120,6 @@ public final class CraftGate {
                 PhaseCell.Look.of("Metal_Goblin_Iron_Pipe_Glowy", null)));
     }
 
-    /** Cancels crafts the acting player has not unlocked for themselves (temple world, phasing active only). */
     static final class PreGate extends EntityEventSystem<EntityStore, CraftRecipeEvent.Pre> {
         PreGate() {
             super(CraftRecipeEvent.Pre.class);
@@ -199,7 +166,6 @@ public final class CraftGate {
         }
     }
 
-    /** Why the player may not craft this at their open bench, or null when FT does not object. */
     @Nullable
     private static String refusal(
             @Nonnull World world, @Nonnull UUID uuid, @Nonnull Player player, @Nonnull CraftRecipeEvent.Pre event) {
@@ -250,10 +216,6 @@ public final class CraftGate {
         return null;
     }
 
-    /**
-     * The player's own tier at this bench when the bench's progression key is phased, else no FT limit (vanilla checks
-     * the bench's own tier).
-     */
     private static int playerTier(@Nonnull World world, @Nonnull BlockWindow window, @Nonnull UUID uuid) {
         Ref<ChunkStore> ref = BlockModule.getBlockEntity(world, window.getX(), window.getY(), window.getZ());
         AugmentBlock block = ref == null || !ref.isValid()

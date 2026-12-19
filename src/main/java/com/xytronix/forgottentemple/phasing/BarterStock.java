@@ -30,19 +30,11 @@ import java.util.function.LongSupplier;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/**
- * Per-player barter stock for {@code PerPlayerMerchantStock}: one stock array, restock time and trade-pool seed per
- * player and shop, with the vanilla restock schedule ({@code BarterShopState.checkRefresh} /
- * {@code calculateNextScheduledRestock}). Plain Java (no server types), saved to {@code merchant_stock.json} on a
- * background thread.
- */
 final class BarterStock {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-    /** Vanilla {@code WorldTimeResource.ZERO_YEAR}: the game calendar epoch the restock days count from. */
     static final Instant ZERO_YEAR = Instant.parse("0001-01-01T00:00:00Z");
 
-    /** One player's state of one shop. {@code nextRefresh} is null when the shop never restocks. */
     static final class Entry {
         int[] stock = new int[0];
         Instant nextRefresh;
@@ -66,13 +58,6 @@ final class BarterStock {
         load();
     }
 
-    /**
-     * The player's current state of the shop: created full on first use, restocked (fresh seed, full stock) once
-     * {@code now} reaches the scheduled restock, grown when the shop gained trades. Returns a copy.
-     *
-     * @param intervalDays the shop's RefreshInterval days, 0 when it has none (never restocks)
-     * @param maxStock the full stock per trade for a trade-pool seed
-     */
     synchronized Entry current(
             @Nonnull UUID player,
             @Nonnull String shop,
@@ -114,7 +99,6 @@ final class BarterStock {
         return copy(entry);
     }
 
-    /** Takes {@code quantity} of trade {@code index} from the player's stock. False when not enough is left. */
     synchronized boolean take(@Nonnull UUID player, @Nonnull String shop, int index, int quantity) {
         Map<String, Entry> shops = players.get(player);
         Entry entry = shops == null ? null : shops.get(shop);
@@ -130,7 +114,6 @@ final class BarterStock {
         return true;
     }
 
-    /** Undoes a {@link #take} whose payment failed. */
     synchronized void giveBack(@Nonnull UUID player, @Nonnull String shop, int index, int quantity) {
         Map<String, Entry> shops = players.get(player);
         Entry entry = shops == null ? null : shops.get(shop);
@@ -140,7 +123,6 @@ final class BarterStock {
         }
     }
 
-    /** Vanilla {@code BarterShopState.calculateNextScheduledRestock} (b258/b297 BarterShopState.java:380-405). */
     @Nonnull
     static Instant nextRestock(@Nonnull Instant now, int intervalDays, int restockHour) {
         LocalDateTime dateTime = LocalDateTime.ofInstant(now, ZoneOffset.UTC);
@@ -165,7 +147,6 @@ final class BarterStock {
         return out;
     }
 
-    /** Stored shape: epoch seconds instead of Instant (Gson has no Instant adapter). */
     private static final class Stored {
         int[] stock;
         Long nextRefresh;
@@ -186,7 +167,6 @@ final class BarterStock {
         }
     }
 
-    /** Writes any pending change and stops the save thread. */
     void close() {
         saver.shutdown();
         try {
@@ -229,17 +209,12 @@ final class BarterStock {
             try {
                 Files.copy(file, aside, StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException ignored) {
-                // The warning below still names the original file.
             }
             warn.accept("Merchant stock: could not read " + file + " (" + e.getMessage() + "), copied it to " + aside
                     + " and started empty");
         }
     }
 
-    /**
-     * Saves a snapshot. The file lock keeps writes in order (a later snapshot is never overwritten by an earlier one);
-     * the stock monitor is held only while copying, so a trade on the world thread never waits for the disk.
-     */
     private void write() {
         synchronized (fileLock) {
             writeLocked(snapshot());

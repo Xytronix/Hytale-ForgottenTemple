@@ -1,9 +1,12 @@
 package com.xytronix.forgottentemple.commands.subcommands;
 
+import com.hypixel.hytale.common.util.StringUtil;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.server.core.Message;
+import com.hypixel.hytale.server.core.asset.type.weather.config.Weather;
 import com.hypixel.hytale.server.core.command.system.CommandContext;
+import com.hypixel.hytale.server.core.command.system.CommandUtil;
 import com.hypixel.hytale.server.core.command.system.basecommands.AbstractPlayerCommand;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.World;
@@ -86,32 +89,52 @@ public class WeatherSubcommand extends AbstractPlayerCommand {
         String weatherArg = parseStateArgument(ctx, "weather");
 
         if (weatherArg == null || weatherArg.isEmpty()) {
-            showCurrentWeather(playerData);
+            var choice = plugin.weatherChoice();
+            if (choice.available()) {
+                showCurrentWeather(playerData, choice.name());
+            } else {
+                plugin.requestWeatherNotice(choice, world, notice -> {
+                    if (playerData.getReference() == playerRef) {
+                        playerData.sendMessage(Message.raw(notice).color(YELLOW));
+                    }
+                });
+            }
             return;
         }
 
         String resolvedWeather = resolveWeather(weatherArg);
 
-        if (resolvedWeather == null) {
-            resolvedWeather = weatherArg;
-            playerData.sendMessage(
-                    Message.raw("Using weather asset: " + resolvedWeather).color(YELLOW));
-        }
-
-        if (resolvedWeather.isEmpty()) {
+        if (resolvedWeather != null && resolvedWeather.isEmpty()) {
             plugin.setForcedWeather(null);
             playerData.sendMessage(Message.raw("Forced weather disabled - weather is now dynamic.")
                     .color(GREEN));
-        } else {
-            plugin.setForcedWeather(resolvedWeather);
-            playerData.sendMessage(
-                    Message.raw("Forced weather set to: " + resolvedWeather).color(GREEN));
+            return;
         }
+        String selection = resolvedWeather != null ? resolvedWeather : weatherArg.trim();
+        if (!plugin.setForcedWeather(selection)) {
+            playerData.sendMessage(Message.translation("server.commands.notfound")
+                    .param("type", "Weather")
+                    .param("id", weatherArg)
+                    .color(RED));
+            playerData.sendMessage(Message.translation("server.general.failed.didYouMean")
+                    .param(
+                            "choices",
+                            StringUtil.sortByFuzzyDistance(
+                                            weatherArg,
+                                            Weather.getAssetMap().getAssetMap().keySet(),
+                                            CommandUtil.RECOMMEND_COUNT)
+                                    .toString()));
+            return;
+        }
+        if (resolvedWeather == null) {
+            playerData.sendMessage(Message.raw("Using weather asset: " + selection)
+                    .color(YELLOW));
+        }
+        playerData.sendMessage(Message.raw("Forced weather set to: " + selection)
+                .color(GREEN));
     }
 
-    private void showCurrentWeather(PlayerRef playerData) {
-        String current = plugin.getForcedWeather();
-
+    private void showCurrentWeather(PlayerRef playerData, String current) {
         if (current == null || current.isEmpty()) {
             playerData.sendMessage(Message.raw("Weather: ").color(AQUA));
             playerData.sendMessage(Message.raw("  Dynamic (not forced)").color(YELLOW));

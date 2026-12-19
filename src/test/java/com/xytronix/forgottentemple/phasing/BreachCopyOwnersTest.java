@@ -53,7 +53,6 @@ class BreachCopyOwnersTest {
         assertEquals(2, warnings.size());
     }
 
-    /** The resumed copy finds its owner through LocationCondition.location; the field must exist on this server. */
     @Test
     void locationConditionKeepsItsLocationField() throws Exception {
         var field = com.hypixel.hytale.builtin.adventure.worldevents.condition.LocationCondition.class

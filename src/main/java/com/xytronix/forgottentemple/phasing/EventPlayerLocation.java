@@ -23,14 +23,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/**
- * FT world event location ({@code ForgottenTemple_PlayerLocation}): vanilla {@link WildernessLocation} (same config
- * keys, same candidate search, inherited on both Hytale lines) whose player pick is restricted while phasing is on.
- * Mode {@code Owner}: only the player the event belongs to (first generator power, or the per-player copy's player);
- * no candidates while that player is not in the world, so the LocationCondition retries. Mode {@code Powered}: a random
- * player who powered their own generator; when no such player is in the world, any player (vanilla). With phasing off,
- * outside the main (default) world, or without a known owner, the pick is exactly the vanilla random player.
- */
 public class EventPlayerLocation extends WildernessLocation {
     public static final String ID = "ForgottenTemple_PlayerLocation";
 
@@ -41,11 +33,9 @@ public class EventPlayerLocation extends WildernessLocation {
 
     private final Mode mode;
 
-    /** The player a per-player copy belongs to; set at build, or after a load rebuild ({@link #bindOwner}). */
     @Nullable
     private volatile UUID owner;
 
-    /** The players this search may pick, {@code null} for the vanilla random pick. Only set during {@link #find}. */
     @Nullable
     private Set<UUID> targets;
 
@@ -55,10 +45,6 @@ public class EventPlayerLocation extends WildernessLocation {
         this.owner = owner;
     }
 
-    /**
-     * A saved per-player copy was rebuilt from its asset on load (no owner known at build time): gives it its owner
-     * back. Returns whether this location now searches for {@code player}.
-     */
     boolean bindOwner(@Nonnull UUID player) {
         if (mode != Mode.Owner) {
             return false;
@@ -91,13 +77,8 @@ public class EventPlayerLocation extends WildernessLocation {
         if (mode == Mode.Owner) {
             UUID who = owner != null ? owner : PhasedEvents.firstOwner();
             if (who != null && (owner != null || present.contains(who) || Universe.get().getPlayer(who) != null)) {
-                // The owner is in the main world, or online elsewhere (e.g. still in the temple): no other
-                // candidates, the LocationCondition retries until they are back in the main world.
                 return Set.of(who);
             }
-            // Review 2 N3: the global first breach must not wait forever for an owner who left the server. Then it
-            // goes to a player in the main world who powered their generator, else (null) vanilla's random player.
-            // A per-player copy (owner set) keeps the strict owner rule.
             return PhasedEvents.poweredAmong(present);
         }
         return PhasedEvents.poweredAmong(present);
@@ -130,12 +111,6 @@ public class EventPlayerLocation extends WildernessLocation {
         }
     }
 
-    /**
-     * Vanilla {@link WildernessLocation.Config} keys plus {@code Mode} and {@code ReleaseMaxVerticalDistance}. One FT
-     * asset serves both lines, but the vanilla stage files differ: pre.7 uses the heightmap fit ({@code FitToHeightmap},
-     * unknown to 0.7.7, which only logs an unused key) with a larger vertical range; on 0.7.7 the release value replaces
-     * {@code MaxVerticalDistance} so the search equals the 0.7.7 vanilla stage.
-     */
     public static class Config extends WildernessLocation.Config {
         public static final BuilderCodec<Config> CODEC = BuilderCodec.builder(
                         Config.class, Config::new, WildernessLocation.Config.CODEC)
@@ -173,7 +148,6 @@ public class EventPlayerLocation extends WildernessLocation {
         }
     }
 
-    /** 0.8.0-pre.7 added {@code WildernessLocation.Config.fitToHeightmap}; 0.7.7 has no such field. */
     static final boolean HAS_HEIGHTMAP_FIT = hasField(WildernessLocation.Config.class, "fitToHeightmap");
 
     private static boolean hasField(Class<?> type, String name) {

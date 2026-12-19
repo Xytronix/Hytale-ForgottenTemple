@@ -63,7 +63,6 @@ class ViewRulesTest {
         assertTrue(section.apply(sig(section, 0, 0), s[0], s[1], s[2]));
         assertEquals(10, s[0][SectionCodec.index(40, 40, 40)]);
         assertEquals(30, s[0][SectionCodec.index(41, 40, 40)]);
-        // world holds T3, a player below every console level sees T1 (bidirectional)
         assertEquals(20, s[0][SectionCodec.index(42, 40, 40)]);
 
         s = section();
@@ -83,7 +82,7 @@ class ViewRulesTest {
     void keepsWorldFillerForKeepLooksAndNeverTouchesUnknownBlocks() {
         ViewRules.Section section = rules().section(1, 1, 1);
         int[][] s = section();
-        s[0][SectionCodec.index(40, 40, 40)] = 40; // a builder placed stone at the generator
+        s[0][SectionCodec.index(40, 40, 40)] = 40;
         assertFalse(section.apply(sig(section, 0, 3), s[0], s[1], s[2]));
         assertEquals(40, s[0][SectionCodec.index(40, 40, 40)]);
         assertEquals(5, s[1][SectionCodec.index(41, 40, 40)]);
@@ -120,11 +119,9 @@ class ViewRulesTest {
         s[1][i] = 7;
         s[2][i] = 3;
         section.apply(sig(section, 1, 0), s[0], s[1], s[2]);
-        // Look.of("Empty", null): air, world filler/rotation kept
         assertEquals(0, s[0][i]);
         assertEquals(7, s[1][i]);
         assertEquals(3, s[2][i]);
-        // Look.empty(): air with filler 0, rotation 0
         int f = SectionCodec.index(41, 40, 40);
         assertEquals(0, s[0][f]);
         assertEquals(0, s[1][f]);

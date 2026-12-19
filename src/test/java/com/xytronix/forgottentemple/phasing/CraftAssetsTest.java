@@ -13,7 +13,6 @@ import java.nio.file.Path;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/** The 1.1.1 Use chain (which can change the shared world) of the craft assets runs only under the FT root's Failed. */
 class CraftAssetsTest {
     private static final Path LAB = Path.of("src/main/resources/Server/Item/Items/Puzzles/Goblins/Lab");
     private static final Set<String> WORLD_CHANGING =
@@ -59,7 +58,6 @@ class CraftAssetsTest {
         }
     }
 
-    /** Every SignalNearbyVolumes below {@code element} sits under a ForgottenTemple_SharedLab. */
     private static boolean signalsGuarded(JsonElement element, boolean guarded) {
         if (element.isJsonObject()) {
             JsonObject object = element.getAsJsonObject();
@@ -121,7 +119,6 @@ class CraftAssetsTest {
                 holders.add(state.getValue().getAsJsonObject());
             }
         }
-        // the block itself plus Spawning, Active, Fixed and ScientistPortal
         assertEquals(5, holders.size());
         for (JsonObject holder : holders) {
             JsonArray roots =

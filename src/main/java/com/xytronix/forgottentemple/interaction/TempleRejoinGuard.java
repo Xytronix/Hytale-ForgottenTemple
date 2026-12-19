@@ -18,14 +18,8 @@ import javax.annotation.Nullable;
 
 public final class TempleRejoinGuard {
 
-    /** Where a player whose last world is gone lands in the temple. */
     @FunctionalInterface
     public interface Landing {
-        /**
-         * @param current where Hytale put the player (e.g. their instance return point), or {@code null} when that is
-         *     outside the temple (stranded)
-         * @return the landing spot, or {@code null} to keep {@code current}
-         */
         @Nullable
         Transform apply(@Nonnull World temple, @Nonnull UUID player, @Nullable Transform current);
     }
@@ -70,8 +64,6 @@ public final class TempleRejoinGuard {
         if (!lastWorldGone) {
             return event;
         }
-        // Hytale has already applied the player's instance return point (InstancesPlugin, EARLY); a fragment's return
-        // point is the fragment portal, behind the electric fence, which phasing may not allow for this player.
         boolean stranded = isStranded(true, transform.getPosition().x, transform.getPosition().z);
         Transform target = landing.apply(world, event.getPlayerRef().getUuid(), stranded ? null : transform.getTransform());
         if (target == null) {

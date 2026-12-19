@@ -6,17 +6,17 @@ published: true
 
 ## Requirements
 
-Forgotten Temple runs on Hytale Server 0.8.0 or a later 0.8 release, and on 0.9.0-pre.1 or any later 0.9 version. One jar runs on both. It needs no other mods.
+Forgotten Temple 1.2.2 runs on Hytale 0.8.3 and 0.9.0-pre.2. One JAR runs on both. If Hytale warns that the server version is outside the mod's declared range, check for an update. The mod needs no other mods.
 
 ## Install
 
 1. Stop the server.
-2. Put the Forgotten Temple jar in the server's `mods` folder.
+2. Put `Hytale-ForgottenTemple-1.2.2.jar` in the server's `mods` folder.
 3. Start the server.
 
-On the first start the mod builds the temple world `universe/worlds/ForgottenTemple` from the layout picked in [Temple layout](/mod/forgotten-temple/temple-layout). Players reach it through the temple's entry portal.
+On the first start the log shows `Creating new temple world: ForgottenTemple` and then `Temple layout in use: Chapter1 (new world from Forgotten_Temple_Goblins)`. The world is saved in `universe/worlds/ForgottenTemple`. To start with the other layout, create `mods/xytronix_Forgotten Temple/config.json` with the content `{ "TempleLayout": "Chapter0" }` before this first start. The mod adds the other settings itself. [Temple layout](/mod/forgotten-temple/temple-layout) describes both layouts. Players enter the world by walking into a Forgotten Temple Gateway.
 
-Give admins the `forgottentemple.admin` permission, then open the settings page in game with `/ft`. Every setting also has a [command](/mod/forgotten-temple/commands).
+Players need `forgottentemple.admin` to use `/ft` and its settings page. Operators added with `/op add` have it already. Give it to someone else with `/perm user add <uuid> forgottentemple.admin`. Every setting also has a [command](/mod/forgotten-temple/commands).
 
 ## Files
 

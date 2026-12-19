@@ -18,19 +18,11 @@ import java.util.logging.Level;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/**
- * Per-player Goblin Lab phasing in the one shared temple world (setting {@code Phasing}, default off). The world
- * keeps one shared lab; FT keeps each player's station progress in {@link PhaseStore} ({@code phasing.json}), shows
- * every player their own station blocks through an outbound packet filter ({@link PhasingView}) and replaces the
- * vanilla station logic for the temple world with per-player FT logic. With the setting off, nothing here changes a
- * packet or an interaction: the vanilla chains run as in 1.1.1.
- */
 public final class Phasing {
     private static final HytaleLogger LOGGER = HytaleLogger.forEnclosingClass();
     private static volatile BooleanSupplier enabled = () -> false;
     private static volatile Predicate<World> labWorld = world -> false;
     private static volatile PhaseStore store;
-    /** Layout check result of the last world asked about; one immutable record so world and result always match. */
     private record LabMemo(@Nonnull java.lang.ref.WeakReference<World> world, boolean lab) {}
 
     private static volatile LabMemo labMemo;
@@ -38,10 +30,6 @@ public final class Phasing {
 
     private Phasing() {}
 
-    /**
-     * Called once from the plugin's setup. {@code labWorld} tells whether a world is the FT temple world with a
-     * Goblin Lab (Chapter1 layout).
-     */
     public static void register(
             @Nonnull JavaPlugin plugin,
             @Nonnull BooleanSupplier enabledSupplier,
@@ -66,10 +54,6 @@ public final class Phasing {
                 store.playersWithProgress().size());
     }
 
-    /**
-     * One part failing to register (e.g. a {@code LinkageError} on a server whose API changed) must not abort the
-     * plugin's setup: the rest of FT, and 1.1.1 behaviour with phasing off, keep working.
-     */
     private static void register(@Nonnull String part, @Nonnull Runnable registration) {
         try {
             registration.run();
@@ -79,7 +63,6 @@ public final class Phasing {
     }
 
     public static void shutdown() {
-        // Store first: a part that cannot shut down (e.g. it never loaded on this server) must not lose a pending save.
         PhaseStore current = store;
         if (current != null) {
             current.close();
@@ -93,12 +76,10 @@ public final class Phasing {
         return enabled.getAsBoolean();
     }
 
-    /** Phasing is on and the world is the temple world with a Goblin Lab. */
     public static boolean isActive(@Nullable World world) {
         if (world == null || !isEnabled() || !TempleLabState.isTempleWorld(world)) {
             return false;
         }
-        // The layout check reads the world folder once per world instance; the packet filter calls this per packet.
         LabMemo memo = labMemo;
         if (memo == null || memo.world().get() != world) {
             memo = new LabMemo(new java.lang.ref.WeakReference<>(world), labWorld.test(world));
@@ -107,10 +88,6 @@ public final class Phasing {
         return memo.lab();
     }
 
-    /**
-     * Where a stranded player rejoining the temple lands: {@code landing} (the fragment portal, inside the lab), or in
-     * front of the electric fence when phasing is active and the player has not powered their own generator.
-     */
     @Nonnull
     public static com.hypixel.hytale.math.vector.Transform rejoinLanding(
             @Nonnull World templeWorld, @Nonnull UUID player, @Nonnull com.hypixel.hytale.math.vector.Transform landing) {
@@ -131,11 +108,6 @@ public final class Phasing {
         return current;
     }
 
-    /**
-     * The player's level for a key: a vanilla progression key ({@code goblin_lab_power}, ...) from the store, or a
-     * key served by a registered provider (levels FT does not store itself, e.g. the memories a player carries;
-     * the recorded memories stay one shared server-wide pool).
-     */
     public static int level(@Nullable UUID player, @Nonnull String key) {
         ToIntFunction<UUID> provider = PROVIDERS.get(key);
         if (provider != null) {
@@ -145,16 +117,10 @@ public final class Phasing {
         return current == null ? 0 : current.level(player, key);
     }
 
-    /** Serves {@link #level} for {@code key} from elsewhere. Call {@link PhasingView#refresh} when it changes. */
     public static void registerLevelProvider(@Nonnull String key, @Nonnull ToIntFunction<UUID> provider) {
         PROVIDERS.put(key, provider);
     }
 
-    /**
-     * Progression keys whose level is per player while phasing is active. The Ancient Gateway ({@link #GATE}) is not
-     * one of them: its block and flag stay shared (the Goblin Scientist and open breaches read them), and each player's
-     * own repair is a separate record handled by {@link PhasedUpgradeInteraction} (owner decision).
-     */
     public static final Set<String> PHASED_KEYS = Set.of(
             "goblin_lab_power",
             "goblin_lab_teleporter",
@@ -164,18 +130,15 @@ public final class Phasing {
             "goblin_lab_bench",
             "goblin_breach_duration");
 
-    /** The Ancient Gateway's progression key; per player only as a paid record, see {@link #PHASED_KEYS}. */
     public static final String GATE = "goblin_lab_gate";
 
     public static boolean isPhasedKey(@Nullable String key) {
         return key != null && PHASED_KEYS.contains(key);
     }
 
-    /** The setting changed: every player in the temple gets their view (phased or shared) again. */
     public static void onEnabledChanged() {
         PhaseStore current = store;
         if (current != null && isEnabled()) {
-            // Players online when phasing comes on get a name for offline resets, as if they had just connected.
             for (PlayerRef player : Universe.get().getPlayers()) {
                 current.seen(player.getUuid(), player.getUsername(), System.currentTimeMillis());
             }

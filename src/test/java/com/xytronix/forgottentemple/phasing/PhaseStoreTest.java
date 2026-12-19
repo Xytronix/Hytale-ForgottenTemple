@@ -24,7 +24,6 @@ class PhaseStoreTest {
         return store;
     }
 
-    /** Finishes pending background saves before the temp dir is deleted. */
     @AfterEach
     void closeAll() {
         opened.forEach(PhaseStore::close);
@@ -105,8 +104,6 @@ class PhaseStoreTest {
         PhaseStore store = open();
         store.seen(first, "Sam", 1);
         store.seen(second, "Sam", 2);
-        // first comes back later under the same name: no rename, but the newer activity must reach the file without
-        // a clean shutdown (a crash keeps only what the background save wrote)
         Path file = dir.resolve("phasing.json");
         awaitFileContains(file, "\"lastSeen\": 2");
         store.seen(first, "Sam", 3);

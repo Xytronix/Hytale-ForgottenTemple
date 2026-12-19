@@ -58,8 +58,6 @@ public final class TempleLabResync {
             return;
         }
         if (Phasing.isActive(world)) {
-            // Under phasing the shared lab stays as it is (station levels are per player) and the world's lab levels
-            // are raised for the bench tag check; resync the shared lab on the first start with phasing off.
             logger.at(Level.INFO).log("Goblin Lab resync in %s deferred: per-player phasing is on", world.getName());
             return;
         }
@@ -110,7 +108,6 @@ public final class TempleLabResync {
             @Nonnull Path marker,
             @Nonnull List<Runnable> releases) {
         if (Phasing.isActive(world) || CraftGate.worldUnlockPending(world)) {
-            // Lab levels FT raised for crafting are not confirmed restored yet: never resync from them (no marker).
             logger.at(Level.INFO).log(
                     "Goblin Lab resync in %s deferred: lab levels raised for per-player crafting are not restored yet",
                     world.getName());

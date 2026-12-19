@@ -43,7 +43,6 @@ class CraftRulesTest {
 
     @Test
     void benchTierUsesTheVanillaEntryEncoding() {
-        // Goblin bench: offset 1, no augment levels. Entry 1 = repaired bench, tier 1; entry 2 = tier 2.
         assertEquals(1, CraftRules.playerTier(0, 1, 0));
         assertEquals(1, CraftRules.playerTier(1, 1, 0));
         assertEquals(2, CraftRules.playerTier(2, 1, 0));
@@ -80,11 +79,9 @@ class CraftRulesTest {
 
     @Test
     void sharedUpgradeAfterRestoreIsToldApartByTheBlockState() {
-        // generator: level 1 has State "On", level 0 none. FT's raise leaves the block plain; a vanilla upgrade shows On.
         org.junit.jupiter.api.Assertions.assertFalse(CraftWorldUnlock.upgradedSince(null, null, "On"));
         org.junit.jupiter.api.Assertions.assertFalse(CraftWorldUnlock.upgradedSince("default", null, "On"));
         org.junit.jupiter.api.Assertions.assertTrue(CraftWorldUnlock.upgradedSince("On", null, "On"));
-        // levels without a state of their own cannot be told apart: lowered as before
         org.junit.jupiter.api.Assertions.assertFalse(CraftWorldUnlock.upgradedSince("On", "On", "On"));
         org.junit.jupiter.api.Assertions.assertFalse(CraftWorldUnlock.upgradedSince(null, null, null));
     }

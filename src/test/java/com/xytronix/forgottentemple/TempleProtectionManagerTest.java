@@ -45,7 +45,6 @@ class TempleProtectionManagerTest {
             "Bench_Memories");
     private static final List<String> PORTALS =
             List.of("Forgotten_Temple_Portal_Enter", "Forgotten_Temple_Portal_Exit", "Teleporter");
-    /** Decorative seats, generic blocks, and lab look-alikes that no option covers on its own. */
     private static final List<String> NOT_COVERED = List.of(
             "Furniture_Castle_Bench",
             "Furniture_Temple_Light_Bench",
@@ -54,7 +53,6 @@ class TempleProtectionManagerTest {
             "GoblinLab_Teleporter_Travel",
             "Rock_Stone");
 
-    /** Building on, spawn blocks off: only the block options decide. */
     private void blockOptions(boolean stations, boolean portals, boolean breakPortals) {
         temple.updateConfig(false, false, stations, portals, breakPortals);
     }
@@ -158,7 +156,6 @@ class TempleProtectionManagerTest {
     @Test
     void spawnAndWholeTempleBlockProtectionScopes() {
         BlockType stone = new BlockType("Rock_Stone");
-        // {ProtectWorld, ProtectSpawn, denied inside spawn area, denied outside}
         boolean[][] table = {
             {true, true, true, true},
             {true, false, true, true},

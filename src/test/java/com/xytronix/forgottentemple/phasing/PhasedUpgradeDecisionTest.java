@@ -40,13 +40,9 @@ class PhasedUpgradeDecisionTest {
 
     @Test
     void gatewayIsPaidOncePerPlayerWithTheirOwnPower() {
-        // first payer on a broken world gateway also repairs the world's gateway (vanilla upgrade)
         assertEquals(GateOutcome.PAY_AND_REPAIR, PhasedUpgradeInteraction.decideGate(0, 1, false));
-        // later payers pay too; the shared gateway is already repaired and is left as it is
         assertEquals(GateOutcome.PAY, PhasedUpgradeInteraction.decideGate(0, 1, true));
-        // paid: the vanilla chain (summon page or the open breach's page), also on an old world gateway
         assertEquals(GateOutcome.VANILLA, PhasedUpgradeInteraction.decideGate(1, 1, true));
-        // no power of their own: the no-power message, paid or not, broken or not
         assertEquals(GateOutcome.NEEDS_POWER, PhasedUpgradeInteraction.decideGate(0, 0, false));
         assertEquals(GateOutcome.NEEDS_POWER, PhasedUpgradeInteraction.decideGate(0, 0, true));
         assertEquals(GateOutcome.NEEDS_POWER, PhasedUpgradeInteraction.decideGate(1, 0, true));

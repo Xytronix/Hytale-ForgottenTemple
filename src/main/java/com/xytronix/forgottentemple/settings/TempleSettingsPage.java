@@ -5,6 +5,7 @@ import com.hypixel.hytale.codec.KeyedCodec;
 import com.hypixel.hytale.codec.builder.BuilderCodec;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
+import com.hypixel.hytale.protocol.packets.interface_.CustomPage;
 import com.hypixel.hytale.protocol.packets.interface_.CustomPageLifetime;
 import com.hypixel.hytale.protocol.packets.interface_.CustomUIEventBindingType;
 import com.hypixel.hytale.server.core.command.system.CommandManager;
@@ -18,6 +19,7 @@ import com.hypixel.hytale.server.core.ui.builder.UIEventBuilder;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.xytronix.forgottentemple.ForgottenTempleMod;
+import com.xytronix.forgottentemple.ForgottenTempleMod.WeatherChoice;
 import com.xytronix.forgottentemple.settings.TempleSettings.Section;
 import com.xytronix.forgottentemple.settings.TempleSettings.Select;
 import com.xytronix.forgottentemple.settings.TempleSettings.Toggle;
@@ -41,6 +43,7 @@ public final class TempleSettingsPage extends InteractiveCustomUIPage<TempleSett
 
     private final ForgottenTempleMod plugin;
     private Map<String, String> shown = Map.of();
+    private long refreshId;
 
     public TempleSettingsPage(@Nonnull PlayerRef playerRef, @Nonnull ForgottenTempleMod plugin) {
         super(playerRef, CustomPageLifetime.CanDismiss, PageData.CODEC);
@@ -123,12 +126,18 @@ public final class TempleSettingsPage extends InteractiveCustomUIPage<TempleSett
                 "#ReloadButton",
                 EventData.of(PageData.KEY_ACTION, PageData.RELOAD),
                 false);
+        WeatherChoice choice = plugin.weatherChoice();
         synchronized (this) {
-            Map<String, String> values = values();
+            Map<String, String> values = values(choice, pendingNotice(choice));
             writeValues(values, Map.of(), commands);
             shown = values;
         }
         OPEN.add(this);
+        if (choice != plugin.weatherChoice()) {
+            refresh(false);
+        } else if (!choice.available()) {
+            requestNotice(ref, choice, false);
+        }
     }
 
     @Override
@@ -195,52 +204,84 @@ public final class TempleSettingsPage extends InteractiveCustomUIPage<TempleSett
 
     @Override
     public void onDismiss(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store) {
+        refreshId++;
         OPEN.remove(this);
+    }
+
+    private static String pendingNotice(WeatherChoice choice) {
+        return choice.available() ? "" : "Stored weather '" + choice.name() + "' is unavailable.";
     }
 
     private void refresh(boolean force) {
         Ref<EntityStore> ref = playerRef.getReference();
-        if (ref == null) {
+        if (ref == null || !ref.isValid()) {
             OPEN.remove(this);
             return;
         }
         Store<EntityStore> store = ref.getStore();
-        store.getExternalData().getWorld().execute(() -> {
-            if (!ref.isValid()) {
-                return;
+        boolean queued = ForgottenTempleMod.submitIfRunning(store.getExternalData().getWorld(), () -> {
+            WeatherChoice choice = plugin.weatherChoice();
+            update(ref, choice, pendingNotice(choice), force);
+            if (!choice.available() && OPEN.contains(this)) {
+                requestNotice(ref, choice, false);
             }
-            Player player = store.getComponent(ref, Player.getComponentType());
-            if (player == null || player.getPageManager().getCustomPage() != this) {
-                OPEN.remove(this);
-                return;
+        });
+        if (!queued) {
+            OPEN.remove(this);
+        }
+    }
+
+    private void requestNotice(Ref<EntityStore> ref, WeatherChoice choice, boolean force) {
+        long request = ++refreshId;
+        plugin.requestWeatherNotice(choice, ref.getStore().getExternalData().getWorld(), notice -> {
+            if (request == refreshId) {
+                update(ref, choice, notice, force);
             }
-            UICommandBuilder commands = new UICommandBuilder();
-            synchronized (this) {
-                Map<String, String> values = values();
-                Map<String, String> previous = force ? Map.of() : shown;
-                if (values.equals(previous)) {
-                    return;
-                }
-                shown = values;
-                writeValues(values, previous, commands);
-            }
-            sendUpdate(commands, false);
         });
     }
 
-    private Map<String, String> values() {
+    private void update(Ref<EntityStore> ref, WeatherChoice choice, String notice, boolean force) {
+        if (!ref.isValid() || playerRef.getReference() != ref || !OPEN.contains(this)) {
+            return;
+        }
+        Player player = ref.getStore().getComponent(ref, Player.getComponentType());
+        if (player == null || player.getPageManager().getCustomPage() != this) {
+            OPEN.remove(this);
+            return;
+        }
+        UICommandBuilder commands = new UICommandBuilder();
+        synchronized (this) {
+            Map<String, String> values = values(choice, notice);
+            Map<String, String> previous = force ? Map.of() : shown;
+            if (values.equals(previous)) {
+                return;
+            }
+            shown = values;
+            writeValues(values, previous, commands);
+        }
+        player.getPageManager().updateLegacyCustomPage(new CustomPage(
+                getClass().getName(), false, false, getLifetime(), commands.getCommands(), UIEventBuilder.EMPTY_EVENT_BINDING_ARRAY));
+    }
+
+    private Map<String, String> values(WeatherChoice choice, String notice) {
         Map<String, String> out = new LinkedHashMap<>();
         for (Toggle toggle : TempleSettings.TOGGLES) {
             out.put(toggle.id(), Boolean.toString(toggle.on().test(plugin)));
         }
         for (Select select : TempleSettings.SELECTS) {
-            out.put(select.id(), select.selected(plugin));
+            out.put(select.id(), select.id().equals("Weather") ? select.choiceFor(choice.name()) : select.selected(plugin));
         }
+        out.put("WeatherNotice", notice);
         return out;
     }
 
     private static void writeValues(
             Map<String, String> values, Map<String, String> previous, UICommandBuilder commands) {
+        String notice = values.get("WeatherNotice");
+        if (!notice.equals(previous.get("WeatherNotice"))) {
+            commands.set("#WeatherNotice.Text", notice);
+            commands.set("#WeatherNotice.Visible", !notice.isEmpty());
+        }
         for (Toggle toggle : TempleSettings.TOGGLES) {
             String value = values.get(toggle.id());
             if (!value.equals(previous.get(toggle.id()))) {

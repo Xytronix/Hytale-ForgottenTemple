@@ -21,10 +21,6 @@ public class TempleProtectionManager {
     private static final int LAND_MIN_Z = 4902;
     private static final int LAND_MAX_Z = 5086;
 
-    /**
-     * {@code /ft protect stations}: the temple's working stations. Runebinder's Lattice, the Goblin Lab tinkering bench,
-     * generator and recipe-set benches, the lab teleporters, the fragment portal and the memory statue.
-     */
     static final Set<String> STATION_BLOCK_TYPES = Set.of(
             "Bench_Abilities",
             "GoblinLab_Tinkering_Bench",
@@ -35,7 +31,6 @@ public class TempleProtectionManager {
             "GoblinLab_Teleporter",
             "GoblinLab_Fragment_Portal",
             "Bench_Memories");
-    /** {@code /ft protect portals} covers both temple portals and the placed Electrum teleporters. */
     static final Set<String> ELECTRUM_TELEPORTER_BLOCK_TYPES = Set.of("Teleporter");
 
     private static final String TEMPLE_PORTAL_ENTRY = "Forgotten_Temple_Portal_Enter";
@@ -189,12 +184,10 @@ public class TempleProtectionManager {
         return x >= LAND_MIN_X && x <= LAND_MAX_X && z >= LAND_MIN_Z && z <= LAND_MAX_Z;
     }
 
-    /** Entity positions: the block column the entity stands in, so x 5113.5 is inside like block 5113. */
     public boolean isInProtectedLandArea(double x, double z) {
         return isInProtectedLandArea((int) Math.floor(x), (int) Math.floor(z));
     }
 
-    /** Whether the entity's current position is inside the spawn area; false when it has no position. */
     public boolean isInProtectedLandArea(Store<EntityStore> store, Ref<EntityStore> ref) {
         TransformComponent transform = store.getComponent(ref, TransformComponent.getComponentType());
         return transform != null && isInProtectedLandArea(transform.getPosition().x, transform.getPosition().z);
